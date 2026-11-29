@@ -55,6 +55,17 @@ export function sombra(ancho, largo, rectangular = false) {
   return m;
 }
 
+// la de Homer: más marcada, porque sirve para ver dónde va a caer
+export function sombraGuia(ancho, largo) {
+  const m = sombra(ancho, largo);
+  m.material = material(lienzo(64, 64, c => {
+    const g = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+    g.addColorStop(0, '#000e'); g.addColorStop(0.7, '#000b'); g.addColorStop(1, '#0000');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  }));
+  return m;
+}
+
 // línea negra alrededor del personaje, como en los dibujos: una copia un poco más gorda vista por dentro
 export function contorno(raiz) {
   const mallas = [];

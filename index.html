@@ -20,10 +20,13 @@
   #chapas::before { content: ''; display: inline-block; width: 13px; height: 19px; margin-right: 6px; vertical-align: -3px; background: var(--anilla) center / contain no-repeat; }
   .ficha { display: inline-flex; gap: 6px; align-items: center; margin: 0 6px 6px 0; padding: 3px 9px 3px 3px; background: #0b1a33c4; border: 2px solid var(--color); border-radius: 30px; }
   .ficha[hidden] { display: none; }
+  .ficha.acaba { border-color: #fff; animation: latido .3s ease-in-out infinite alternate; }
+  @media (prefers-reduced-motion: reduce) { .ficha.acaba { animation: none; } }
   .ficha b { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--color); color: #111; text-shadow: none; font-size: 14px; }
   /* el nombre queda solo para lectores de pantalla */
   .ficha span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ficha i { width: 46px; height: 7px; border-radius: 4px; background: var(--color); transform-origin: left; }
+  #rayos { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: repeating-conic-gradient(#ffe23a 0 3deg, #ffe23a00 5deg 13deg, #ffe23a 15deg); -webkit-mask-image: radial-gradient(#0000 45%, #000 80%); mask-image: radial-gradient(#0000 45%, #000 80%); }
   #peligro { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 70px 18px #e1111199; animation: latido .8s ease-in-out infinite alternate; }
   @keyframes latido { from { opacity: .45; } to { opacity: 1; } }
   #peligro[hidden], #cuenta[hidden] { display: none; }
@@ -58,20 +61,29 @@
   #marcador[hidden] { display: none; }
   #pantalla[data-modo="inicio"], #pantalla[data-modo="victoria"] { justify-content: flex-start; background: linear-gradient(#000c, #0000 30%, #0000 55%, #000d 75%); padding: calc(env(safe-area-inset-top) + 100px) 20px calc(env(safe-area-inset-bottom) + 24px); }
   #pantalla[data-modo="inicio"] #texto, #pantalla[data-modo="victoria"] #texto { margin-top: auto; font-size: 15px; }
-  #pantalla[data-modo="tienda"], #pantalla[data-modo="misiones"] { background: #000c; }
-  #pantalla[data-modo="tienda"], #pantalla[data-modo="misiones"] { gap: 10px; }
+  #pantalla[data-modo="tienda"], #pantalla[data-modo="misiones"], #pantalla[data-modo="perfil"] { background: #000c; gap: 10px; }
   #tabla { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 18px; padding: 14px 16px; background: #0b6b3a; color: #fff; border: 3px solid #fff; }
   #tabla[hidden] { display: none; }
   #ventaja { position: fixed; left: 14px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 18px; padding: 14px 16px; border: 3px solid #fff; }
   #texto { margin: 0; display: flex; flex-direction: column; gap: 6px; max-width: 360px; text-shadow: 0 1px 3px #000; }
   #botones { display: flex; flex-direction: column; gap: 10px; align-items: center; }
   button.segundo { background: #fff; font-size: 18px; padding: 10px 28px; }
+  .fila { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .fila button.segundo { font-size: 16px; padding: 12px; }
   button:disabled { opacity: .5; }
   button[hidden], #lista[hidden] { display: none; }
   #lista { list-style: none; margin: 0; padding: 0; width: min(100%, 420px); display: flex; flex-direction: column; gap: 10px; }
   #lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #ffffff1f; border-radius: 14px; padding: 12px; text-align: left; }
   #lista div { display: flex; flex-direction: column; gap: 4px; }
   #lista button { font-size: 15px; padding: 10px 14px; flex: none; }
+  #lista div { margin-right: auto; }
+  .muestra { flex: none; width: 44px; height: 28px; display: grid; place-items: center; border: 3px solid; border-radius: 8px; text-shadow: none; }
+  #lista progress { width: min(260px, 60vw); height: 8px; accent-color: #ffd21e; }
+  #botones[inert] { opacity: .5; }
+  /* la pantalla final cabe en un celular; si es muy bajo, se desplazan las misiones y Jugar queda a la vista */
+  #pantalla[data-modo="fin"] { gap: 10px; padding: calc(env(safe-area-inset-top) + 96px) 20px 16px; background: #000b; }
+  #pantalla[data-modo="fin"] #lista { gap: 6px; min-height: 0; overflow-y: auto; }
+  #pantalla[data-modo="fin"] #lista li { padding: 6px 12px; }
   h1 { margin: 0; font-size: 32px; }
   button { box-shadow: 0 4px 0 #0006; font: inherit; font-size: 22px; font-weight: 800; padding: 14px 34px; border: 0; border-radius: 40px; background: #ffd21e; color: #111; }
 </style>
@@ -87,6 +99,7 @@
 <div class="capa" id="anuncio" aria-live="polite"></div>
 <div class="capa" id="poder" aria-live="polite"></div>
 <div class="capa" id="bana" aria-live="polite" hidden></div>
+<div id="rayos"></div>
 <div id="golpe"></div>
 <div id="peligro" hidden></div>
 <div class="capa" id="cuenta" aria-live="assertive" hidden></div>
@@ -97,8 +110,12 @@
   <ul id="lista" hidden></ul>
   <div id="botones">
     <button id="jugar" type="button" disabled>Cargando…</button>
-    <button id="abrirTienda" type="button" class="segundo" disabled>Tienda</button>
-    <button id="abrirMisiones" type="button" class="segundo" disabled>Misiones</button>
+    <div class="fila">
+      <button id="abrirTienda" type="button" class="segundo" disabled>Tienda</button>
+      <button id="abrirMisiones" type="button" class="segundo" disabled>Misiones</button>
+      <button id="abrirPerfil" type="button" class="segundo" disabled>Perfil</button>
+    </div>
+    <button id="otra" type="button" class="segundo" hidden>Otra vez</button>
     <button id="menu" type="button" class="segundo" hidden>Menú</button>
   </div>
 </div>

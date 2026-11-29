@@ -1,4 +1,4 @@
-// Misiones, multiplicador, reto diario, cajas sorpresa y revivir. Sin gráficos.
+// Misiones, multiplicador, reto diario, cajas sorpresa, revivir, tablas, estadísticas y evento semanal. Sin gráficos.
 export const MISIONES = [
   { id: 'chapas', base: 60, texto: n => `Recoge ${n} chapas` },
   { id: 'saltos', base: 20, texto: n => `Salta ${n} veces` },
@@ -23,10 +23,41 @@ export const fechaDe = (f = new Date()) => `${f.getFullYear()}-${String(f.getMon
 export const palabraDe = fecha => PALABRAS[Math.floor(Date.parse(fecha) / 864e5) % PALABRAS.length];
 
 const entero = (v, defecto = 0) => (Number.isFinite(Number(v)) && v !== null && v !== undefined ? Math.max(0, Math.floor(Number(v))) : defecto);
+
+// diseños de la tabla 67: solo cambian la apariencia. El primero es el de siempre
+export const DISENOS = [
+  { id: 'clasica', nombre: 'Globo azul', precio: 0, fondo: '#1f6fd6', borde: '#9fd0ff', tinta: '#fff' },
+  { id: 'candela', nombre: 'Candela', precio: 300, fondo: '#d8322a', borde: '#ffd21e', tinta: '#fff' },
+  { id: 'selva', nombre: 'Selva', precio: 500, fondo: '#1f8a4c', borde: '#d9f26b', tinta: '#fff' },
+  { id: 'atardecer', nombre: 'Atardecer', precio: 800, fondo: '#f2761f', borde: '#8d2f86', tinta: '#3a1040' },
+  { id: 'neon', nombre: 'Neón', precio: 1200, fondo: '#17102e', borde: '#ff3fb4', tinta: '#3dfcff' },
+  { id: 'oro', nombre: 'De oro', precio: 2500, fondo: '#f4c230', borde: '#8a5a00', tinta: '#4a2f00' },
+];
+
+// evento semanal: la semana (de lunes a domingo, fecha local) decide el reto
+export const EVENTOS = [
+  { id: 'chapas', meta: 600, premio: 400, nombre: 'Semana chatarrera', texto: 'Recoge 600 chapas' },
+  { id: 'metros', meta: 8000, premio: 400, nombre: 'Maratón maracucho', texto: 'Corre 8000 metros' },
+  { id: 'saltos', meta: 150, premio: 350, nombre: 'Semana saltarina', texto: 'Salta 150 veces' },
+  { id: 'poderes', meta: 30, premio: 450, nombre: 'Full poder', texto: 'Agarra 30 poderes' },
+  { id: 'techo', meta: 800, premio: 500, nombre: 'Por las alturas', texto: 'Corre 800 metros por los techos' },
+  { id: 'deslizar', meta: 100, premio: 350, nombre: 'Barriendo el piso', texto: 'Deslízate 100 veces' },
+];
+// el día 0 (1-ene-1970) fue jueves: el +3 hace que la semana cambie el lunes
+export const semanaDe = fecha => Math.floor((Date.parse(fecha) / 864e5 + 3) / 7);
+export const eventoDe = semana => EVENTOS[semana % EVENTOS.length];
+function leerEvento(g, hoy) {
+  const actual = semanaDe(hoy), guardada = entero(g?.semana);
+  // atrasar el reloj no reabre un premio; más de un año adelante se toma como dato dañado
+  const semana = guardada > actual && guardada <= actual + 52 ? guardada : actual;
+  const igual = semana === guardada;
+  return { semana, progreso: igual ? Math.min(eventoDe(semana).meta, entero(g?.progreso)) : 0, cobrado: igual && g?.cobrado === true };
+}
 export function leerMetas(texto, hoy = fechaDe()) {
   let g;
   try { g = JSON.parse(texto); } catch { /* dato dañado: se empieza de cero */ }
   const letras = g?.reto?.fecha === hoy ? Math.min(palabraDe(hoy).length, entero(g.reto.letras)) : 0;
+  const disenos = DISENOS.filter(d => !d.precio || (Array.isArray(g?.disenos) && g.disenos.includes(d.id))).map(d => d.id);
   return {
     conjunto: entero(g?.conjunto),
     progreso: [0, 1, 2].map(i => entero(g?.progreso?.[i])),
@@ -35,6 +66,10 @@ export function leerMetas(texto, hoy = fechaDe()) {
     ventajas: entero(g?.ventajas, 1),
     diario: { fecha: Number.isFinite(Date.parse(g?.diario?.fecha)) ? g.diario.fecha : '', racha: entero(g?.diario?.racha) },
     logros: LOGROS.map(l => l.id).filter(id => Array.isArray(g?.logros) && g.logros.includes(id)),
+    disenos,
+    diseno: disenos.includes(g?.diseno) ? g.diseno : DISENOS[0].id,
+    estadisticas: Object.fromEntries(['partidas', 'metros', 'chapas', 'mejorMetros'].map(k => [k, entero(g?.estadisticas?.[k])])),
+    evento: leerEvento(g?.evento, hoy),
   };
 }
 // Suma avance a las misiones. Devuelve los textos recién cumplidos y si se completó el grupo.
@@ -88,6 +123,43 @@ export const LOGROS = [
   { id: 'ganda', premio: 300, nombre: 'Ganda a salvo', detalle: 'Llega al Paseo de La Chinita' },
   { id: 'bana', premio: 1000, nombre: 'El mayor retrolazo', detalle: 'Alcanza a Bana' },
 ];
+// compra el diseño (si falta) y lo pone en uso; devuelve el nuevo saldo, o null si no se puede
+export function elegirDiseno(metas, chapas, id) {
+  const diseno = DISENOS.find(d => d.id === id);
+  if (!diseno) return null;
+  if (!metas.disenos.includes(id)) {
+    if (chapas < diseno.precio) return null;
+    chapas -= diseno.precio;
+    metas.disenos.push(id);
+  }
+  metas.diseno = id;
+  return chapas;
+}
+
+// suma avance al evento de la semana; true solo cuando se acaba de cumplir
+export function avanzarEvento(metas, id, cantidad) {
+  const e = metas.evento, reto = eventoDe(e.semana);
+  if (reto.id !== id || e.progreso >= reto.meta) return false;
+  e.progreso = Math.min(reto.meta, e.progreso + Math.floor(cantidad));
+  return e.progreso >= reto.meta;
+}
+// devuelve las chapas del premio, o 0 si falta cumplirlo o ya se cobró
+export function cobrarEvento(metas) {
+  const e = metas.evento, reto = eventoDe(e.semana);
+  if (e.cobrado || e.progreso < reto.meta) return 0;
+  e.cobrado = true;
+  return reto.premio;
+}
+// suma una partida terminada (o abandonada) a las estadísticas y al evento
+export function anotarPartida(metas, { metros, chapas }) {
+  const s = metas.estadisticas, m = Math.floor(metros);
+  s.partidas++;
+  s.metros += m;
+  s.chapas += chapas;
+  s.mejorMetros = Math.max(s.mejorMetros, m);
+  return avanzarEvento(metas, 'metros', m);
+}
+
 // marca el logro y lo devuelve; null si ya estaba
 export function lograr(metas, id) {
   if (metas.logros.includes(id)) return null;

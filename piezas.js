@@ -22,8 +22,35 @@ export const C = (color, rArriba, rAbajo, h, x = 0, y = 0, z = 0, lados = 8, gir
 export const E = (color, r, x = 0, y = 0, z = 0) => pintar(new THREE.IcosahedronGeometry(r, 0), color, x, y, z);
 
 const geometrias = {};
-export function pieza(clave, partes) {
-  return new THREE.Mesh(geometrias[clave] ??= mergeGeometries(partes()), material);
+export function pieza(clave, partes, con = material) {
+  return new THREE.Mesh(geometrias[clave] ??= mergeGeometries(partes()), con);
+}
+
+// ---------- lo que brilla de noche (sin luces: material propio y halos pintados) ----------
+const materialChapa = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x6f86a8, emissiveIntensity: 0 });
+let materialFaro, geometriaFaros, oscuridad = 0;
+function faros(z) {
+  if (!materialFaro) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const d = c.getContext('2d'), g = d.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, '#fff'); g.addColorStop(0.22, '#fff2b8'); g.addColorStop(0.45, '#ffd96655'); g.addColorStop(1, '#ffd96600');
+    d.fillStyle = g; d.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    materialFaro = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    geometriaFaros = mergeGeometries([-0.56, 0.56].map(x => new THREE.PlaneGeometry(0.8, 0.8).translate(x, 0.65, 0)));
+    anochecer(oscuridad);
+  }
+  return en(new THREE.Mesh(geometriaFaros, materialFaro), 0, 0, z);
+}
+// noche: de 0 a 1
+export function anochecer(noche) {
+  oscuridad = noche;
+  materialChapa.emissiveIntensity = noche;
+  if (!materialFaro) return;
+  materialFaro.opacity = noche;
+  materialFaro.visible = noche > 0.02; // de día ni se dibujan
 }
 
 const PI = Math.PI;
@@ -48,13 +75,13 @@ export const valla = () => modelo('valla', { ancho: 1.95, alto: 3.4, largo: 0.5 
 
 // vehículo suelto: se esquiva cambiando de carril. El frente mira a Homer
 const SUELTOS = ['camioneta_azul', 'camioneta_verde', 'bus_claro'];
-export const buseta = i => grupo(en(modelo(SUELTOS[i], { ancho: 1.8, alto: i === 2 ? 2.4 : 2.1, largo: 2.2, giro: [0, PI / 2, 0] }), 0, 0, -0.3));
+export const buseta = i => grupo(en(modelo(SUELTOS[i], { ancho: 1.8, alto: i === 2 ? 2.4 : 2.1, largo: 2.2, giro: [0, PI / 2, 0] }), 0, 0, -0.3), faros(0.83));
 
 // fila de busetas pegadas: se corre por encima de sus techos (2.2). La primera empieza en z = 0
 const BUSES = ['bus_verde', 'bus_rojo', 'bus_claro'];
 export const larga = (i, largo) => {
   const n = Math.max(2, Math.round(largo / 5)), tramo = largo / n;
-  return grupo(...Array.from({ length: n }, (_, k) =>
+  return grupo(faros(0.02), ...Array.from({ length: n }, (_, k) =>
     en(modelo(BUSES[i], { ancho: 1.82, alto: 2.28, largo: tramo - 0.08, giro: [0, PI / 2, 0] }), 0, 0, -tramo * (k + 0.5))));
 };
 // rampa: sube de 0 a 2.2 en 6 unidades hacia el fondo (amarilla para que se lea a la primera)
@@ -99,7 +126,7 @@ function anilla() {
   for (let i = 0; i < normal.count; i++) if (Math.abs(normal.getZ(i)) < 0.95) color.setXYZ(i, canto.r, canto.g, canto.b);
   return g;
 }
-export const chapa = () => pieza('chapa', () => [anilla()]);
+export const chapa = () => pieza('chapa', () => [anilla()], materialChapa);
 export const PODERES = {
   monster: () => modelo('lata', { alto: 1.05, centrado: true }),
   empanada: () => modelo('empanada', { ancho: 1.15, centrado: true }),

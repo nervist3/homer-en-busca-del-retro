@@ -24,12 +24,19 @@ const chapa = (carril, d, y = 0.8) => ({ clase: 'chapa', carril, d, y });
 const linea = (carril, d, n, y) => Array.from({ length: n }, (_, i) => chapa(carril, d + i * 1.8, y));
 // arco de chapas que dibuja el salto sobre algo bajo
 const arco = (carril, d) => [-2, -1, 0, 1, 2].map(i => chapa(carril, d + i * 1.5, 0.8 + 1.7 * (1 - (i / 2.4) ** 2)));
+// con los súper zapatos: arco alto que dibuja un salto entero de `largo` metros
+export const arcoZapatos = (carril, d, largo, altura) =>
+  Array.from({ length: 9 }, (_, i) => chapa(carril, d + largo * i / 8, 0.8 + altura * (1 - (i / 4 - 1) ** 2)));
 // rampa + vehículo largo, con chapas subiendo y por el techo
 const subida = (carril, d, largo) => [
   obstaculo('rampa', carril, d, RAMPA), obstaculo('largo', carril, d + RAMPA, largo),
   ...[1.5, 3.5, 5.5].map(x => chapa(carril, d + x, 0.8 + TECHO * x / RAMPA)),
   ...linea(carril, d + RAMPA + 1.5, Math.floor((largo - 2) / 1.8), TECHO + 0.8),
 ];
+
+export const CALMA = 100; // metros sin obstáculos al empezar: unos 7 s
+// hileras de chapas que pasean por los carriles, con un respiro para cambiarse
+export const calentamiento = () => [0, -1, 0, 1, 0].flatMap((carril, i) => linea(carril, 10 + i * 18, 7));
 
 // Cada tramo deja el carril `c` (o uno con rampa) siempre transitable.
 // una fila igual en los tres carriles: todo se salta o todo se pasa deslizando
@@ -165,5 +172,22 @@ export function tramo(nivel, azar = Math.random, reservado, nombre, dificultad =
   t.nombre = elegido;
   if (reservado !== undefined) t.objetos = t.objetos.filter(o => o.carril !== reservado);
   if (t.reservado === reservado) t.reservado = undefined;
+  return t;
+}
+
+// los que exigen reaccionar seguido; tras DUROS_SEGUIDOS de ellos sale un paseo de respiro
+export const DIFICILES = new Set(['convoy', 'techos', 'contravia', 'saltaYagacha', 'serpiente', 'embudo', 'surtido', 'pasillo', 'brincoDeTecho', 'dobleContravia', 'avalancha', 'huecos', 'callejero', 'intruso']);
+export const DUROS_SEGUIDOS = 3;
+// el tramo que toca en la carrera `c` ({ nivel, tramos, ultimo, reservado, duros }); pone al día todo menos `tramos`
+export function siguienteTramo(c, azar = Math.random) {
+  // los tramos difíciles van saliendo según se avanza; se evita repetir el anterior
+  const dificultad = c.nivel - 1 + Math.min(2, Math.floor(c.tramos / 7));
+  const obligado = c.tramos === 0 ? 'filas' : c.duros >= DUROS_SEGUIDOS ? 'paseo' : undefined;
+  let t;
+  for (let intento = 0; intento < 3 && (!t || t.nombre === c.ultimo); intento++)
+    t = tramo(c.nivel, azar, c.reservado, obligado, dificultad);
+  c.ultimo = t.nombre;
+  c.reservado = t.reservado;
+  c.duros = t.nombre === 'paseo' ? 0 : c.duros + DIFICILES.has(t.nombre);
   return t;
 }

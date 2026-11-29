@@ -7,6 +7,16 @@
 !audio/audio.json
 !audio/voces/
 !audio/voces/*.mp3
+!audio/sfx/
+!audio/sfx/*.ogg
+!audio/sfx/*.mp3
+!audio/sfx/creditos.md
+!audio/musica/
+!audio/musica/*.ogg
+!audio/musica/*.mp3
+!audio/musica/creditos.md
+# originales de las canciones: se suben solo las versiones preparadas
+audio/musica/*vbr.mp3
 !modelos/
 !modelos/reducir.mjs
 !modelos/props/
@@ -18,6 +28,8 @@
 !modelos/homer/homer_saltar_deslizar.glb
 !modelos/homer/homer_extra.glb
 !modelos/homer/homer_trucos.glb
+!modelos/homer/homer_esquive.glb
+!modelos/homer/homer_anim2.glb
 !modelos/bana/
 !modelos/bana/bana_correr.glb
 !modelos/bana/bana_lanzar.glb

@@ -1,5 +1,11 @@
 {
-  "musica": {},
+  "musica": {
+    "menu": "musica/cancion_menu.mp3",
+    "partida1": "musica/cancion_partida1.mp3",
+    "partida2": "musica/cancion_partida2.mp3",
+    "verity": "musica/verity.ogg"
+  },
+  "bucles": { "musica/verity.ogg": 13.717188 },
   "voces": {
     "¡No disparen, no disparen, soy estúpido!": "voces/bana_no_disparen.mp3",
     "Homer, ¿ese pelo es retro?": "voces/bana_pelo_retro.mp3",
@@ -15,17 +21,19 @@
     "Seguí participando, campeón.": "voces/bana_participando.mp3",
     "¡No, no, no! ¡Así no vale, che!": "voces/bana_no_vale.mp3",
     "¡Está bien, está bien, llevate los perros!": "voces/bana_llevate.mp3",
-    "¡Bana, devolveme mis perros!": "voces/homer_devolveme.mp3",
-    "¡Esperate que ya voy!": "voces/homer_ya_voy.mp3",
+    "¡Bana, dame mis marditos perros!": "voces/homer2_perros.mp3",
+    "¡Ahí voy, cabrón!": "voces/homer2_voy.mp3",
+    "¡Mierda!": "voces/homer2_mierda.mp3",
+    "¡Coño!": "voces/homer2_cono.mp3",
     "¡Qué molleja!": "voces/homer_molleja.mp3",
-    "¡Ay, mi madre!": "voces/homer_ay_mi_madre.mp3",
-    "¡Ahora sí, con Monster!": "voces/homer_monster.mp3",
-    "¡Esas empanadas están pegando!": "voces/homer_empanadas.mp3",
-    "¡Verity, activate!": "voces/homer_verity.mp3",
+    "¡Dita sea!": "voces/homer2_dita.mp3",
+    "¡Qué mierda pa' buena!": "voces/homer2_monster.mp3",
+    "¡Ay... mardita empanada!": "voces/homer2_empanada.mp3",
+    "Jai, its mi, is Verity": "voces/homer2_verity.mp3",
     "¡Piks, venite pa' acá!": "voces/homer_piks.mp3",
     "¡Ganda, mi niña!": "voces/homer_ganda.mp3",
-    "¡Por un pelito!": "voces/homer_pelito.mp3",
-    "¡Todavía no he terminado!": "voces/homer_no_termine.mp3",
-    "¡Los tengo, mis perros!": "voces/homer_los_tengo.mp3"
+    "¡Verga, casi!": "voces/homer2_casi.mp3",
+    "¡Reviví, Bana!": "voces/homer2_revivi.mp3",
+    "¡Nojoda, por fin! Estaba mamado.": "voces/homer2_final.mp3"
   }
 }

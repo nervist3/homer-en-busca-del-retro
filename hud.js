@@ -1,4 +1,4 @@
-// Efectos sobre la pantalla: chapas que vuelan al marcador, anuncios y confeti
+// Efectos sobre la pantalla: chapas que vuelan al marcador, anuncios, rayos y confeti
 const $ = id => document.getElementById(id);
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 let volando = 0;
@@ -27,6 +27,15 @@ export function anunciar(texto, clase = '') {
   el.className = `capa ${clase}`;
   void el.offsetWidth; // reinicia la animación
   el.classList.add('activo');
+}
+// rayos que entran desde los bordes al agarrar un poder; el centro queda libre
+export function rayos() {
+  if (quieto.matches) return;
+  $('rayos').animate([
+    { opacity: 0, transform: 'scale(1.35)' },
+    { opacity: 0.8, transform: 'scale(1.1)', offset: 0.3 },
+    { opacity: 0, transform: 'scale(1)' },
+  ], { duration: 420, easing: 'ease-out' });
 }
 export function confeti(cantidad = 60) {
   if (quieto.matches) return;

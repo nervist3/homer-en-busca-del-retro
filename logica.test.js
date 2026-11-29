@@ -1,10 +1,26 @@
 import assert from 'node:assert/strict';
-import { premioCaja, DURACION, premioRaspando, nivelDe, choca, fila, leerMejoras, comprar, duracionDe, PRECIOS, PUNTOS_POR_NIVEL as N } from './logica.js';
+import { premioCaja, DURACION, premioRaspando, nivelDe, choca, fila, leerMejoras, comprar, duracionDe, PRECIOS, METROS_POR_NIVEL as N, velocidadDe, SUBIDA, loQueFalto } from './logica.js';
 
 assert.equal(nivelDe(0), 1);
 assert.equal(nivelDe(N - 1), 1);
 assert.equal(nivelDe(N), 2);
 assert.equal(nivelDe(N * 3), 4);
+assert.equal(N, 2200);
+
+assert.equal(velocidadDe(0), 14);
+assert.equal(velocidadDe(N - 1), 19);
+assert.equal(velocidadDe(N), 19, 'al cambiar de nivel no salta');
+assert.equal(velocidadDe(N + SUBIDA), 21.5);
+assert.equal(velocidadDe(N * 3 + 500), 24, 'tope');
+for (let m = 1, antes = 14; m < N * 4; m++) { const v = velocidadDe(m); assert.ok(v >= antes && v - antes < 0.1, `salto en ${m} m`); antes = v; }
+
+assert.deepEqual(loQueFalto(900, 0, 1800), ['Siguiente escenario: Puente sobre el Lago, a 400 m'], 'sin récord previo');
+assert.equal(loQueFalto(900.7, 1000, 0)[0], 'Te faltaron 100 puntos para tu récord');
+assert.equal(loQueFalto(1000, 1000, 0)[0], 'Te faltaron 1 puntos para tu récord');
+assert.equal(loQueFalto(1001, 1000, 0)[0], '🏆 ¡Nuevo récord!');
+assert.match(loQueFalto(0, 0, N)[0], /La Chinita, a 2.?200 m/);
+assert.equal(loQueFalto(0, 0, N * 3 - 100)[0], 'La persecución final de Bana, a 100 m');
+assert.equal(loQueFalto(0, 0, N * 3)[0], '¡Ya estabas persiguiendo a Bana!');
 
 assert.ok(choca('bajo', 0, false));
 assert.ok(!choca('bajo', 1.5, false));
@@ -48,3 +64,101 @@ for (let m = 0; m < CICLO; m++) { const c = climaEn(m); assert.ok(c.lluvia >= 0 
 const g = 8 * 1.9 / 0.75 ** 2, v = Math.sqrt(2 * g * ALTURA_TRAMPOLIN);
 for (let vel = 14; vel <= 36; vel++) { const s = 9 / vel; assert.ok(v * s - g * s * s / 2 >= 2.8, `con velocidad ${vel} choca`); }
 console.log('tanda 5: todo bien');
+
+// sensación de juego (versión 10)
+import { ladeoCamara, aperturaDe, sacudida, deformacion, DEFORMA, pisoBajo, RACHA, siguienteRacha, volumenMusica, graciaAlAterrizar, GRACIA_CAIDA, reintentaConEspacio } from './logica.js';
+const grados = r => Math.round(r * 180 / Math.PI * 1000) / 1000;
+assert.equal(grados(ladeoCamara(0.2, 1)), -3);
+assert.equal(grados(ladeoCamara(0.2, -1)), 3);
+assert.ok(!ladeoCamara(0, 1) && !ladeoCamara(0.2, 0), 'sin cambio de carril no hay giro');
+assert.deepEqual([aperturaDe(14, false), aperturaDe(10, false), aperturaDe(100, false), aperturaDe(14, true)], [62, 62, 77, 66]);
+assert.ok(!sacudida(0));
+for (let r = 0; r <= 0.25; r += 0.005) assert.ok(Math.abs(sacudida(r)) <= 0.125, 'la sacudida es pequeña');
+assert.deepEqual(deformacion(0, 0), [1, 1]);
+const [anchoS, altoS] = deformacion(0, DEFORMA / 2), [anchoC, altoC] = deformacion(DEFORMA / 2, 0);
+assert.ok(altoS > 1 && anchoS < 1, 'al saltar se estira');
+assert.ok(altoC < 1 && anchoC > 1, 'al caer se aplasta');
+assert.deepEqual([pisoBajo(0, 3), pisoBajo(2.2, 3.5), pisoBajo(2.2, 2.2), pisoBajo(2.2, 0)], [0, 2.2, 2.2, 0]);
+assert.equal(RACHA, 0.5);
+assert.deepEqual([siguienteRacha(3, 0.1), siguienteRacha(3, 0)], [4, 0]);
+assert.ok(volumenMusica(true) < volumenMusica(false));
+assert.equal(GRACIA_CAIDA, 0.8);
+assert.deepEqual([graciaAlAterrizar(0, true), graciaAlAterrizar(1.5, true), graciaAlAterrizar(0, false), graciaAlAterrizar(0.3, false)], [0.8, 1.5, 0, 0.3]);
+const espacio = { tecla: ' ', repetida: false, modo: 'fin', visible: true, bloqueado: false, enControl: false };
+assert.ok(reintentaConEspacio(espacio) && reintentaConEspacio({ ...espacio, modo: 'revivir' }));
+for (const cambio of [{ tecla: 'Enter' }, { repetida: true }, { visible: false }, { bloqueado: true }, { enControl: true },
+  ...['inicio', 'pausa', 'tienda', 'misiones', 'perfil', 'victoria'].map(modo => ({ modo }))])
+  assert.ok(!reintentaConEspacio({ ...espacio, ...cambio }), JSON.stringify(cambio));
+console.log('sensación: todo bien');
+
+// efectos grabados (versión 12)
+import { SFX, tonoChapa, variarTono } from './logica.js';
+assert.deepEqual([0, 1, 5, 15, 16, 999].map(tonoChapa), [1, 1.04, 1.2, 1.6, 1.6, 1.6]);
+assert.equal(tonoChapa(siguienteRacha(9, 0)), 1, 'tras la pausa vuelve a 1');
+assert.equal(variarTono(() => 0), 0.94);
+assert.ok(Math.abs(variarTono(() => 0.5) - 1) < 1e-9 && Math.abs(variarTono(() => 1) - 1.06) < 1e-9);
+for (let i = 0; i < 100; i++) { const v = variarTono(); assert.ok(v >= 0.94 && v <= 1.06); }
+const queda = volumenMusica(true) / volumenMusica(false);
+assert.ok(queda >= 0.3 && queda <= 0.35, 'con voz la música queda entre 30 y 35 %');
+assert.equal(Object.keys(SFX).length, 20);
+console.log('efectos: todo bien');
+
+// pasos y bucle de la música (versión 13)
+import { APOYOS, pisada, bordesBucle } from './logica.js';
+const CICLO_CORRER = 0.6333;
+for (const cuadros of [20, 30, 60, 144]) for (const ritmo of [1, 1.45, 1.7]) {
+  let t = 0, pasos = 0;
+  for (let i = 0; i < Math.round(CICLO_CORRER * 10 / ritmo * cuadros); i++) {
+    const ahora = (t + ritmo / cuadros) % CICLO_CORRER;
+    if (pisada(t, ahora)) pasos++;
+    t = ahora;
+  }
+  assert.ok(Math.abs(pasos - 20) <= 1, `dos pasos por ciclo: ${[cuadros, ritmo, pasos]}`);
+}
+assert.ok(!pisada(0.1, 0.1) && !pisada(0.2, 0.3) && pisada(0.6, 0.12) && pisada(0.4, 0.05), 'sin repetir y dando la vuelta');
+assert.ok(Math.abs(APOYOS[1] - APOYOS[0] - CICLO_CORRER / 2) < 0.01, 'apoyos repartidos en el ciclo');
+assert.deepEqual(bordesBucle(32, 32), [0, 0]);
+assert.deepEqual(bordesBucle(32, undefined), [0, 0], 'sin duración conocida');
+const [ini, fin] = bordesBucle(32.05, 32);
+assert.ok(ini > 0.02 && ini < 0.03 && Math.abs(fin - ini - 32) < 1e-9);
+assert.ok(bordesBucle(32.01, 32)[1] <= 32.01 + 1e-9, 'el fin no se sale del audio');
+console.log('pasos y bucle: todo bien');
+
+// control (versión 11): altura de la cámara y deslizar pedido en el aire
+import { alturaCamara, caidaRapida, DESLIZ, restoDesliz } from './logica.js';
+// misma altura al cabo de un segundo a 30 o 120 cuadros
+const tras = cuadros => { let a = 0; for (let i = 0; i < cuadros; i++) a = alturaCamara(a, 2.2, 1 / cuadros); return a; };
+assert.ok(Math.abs(tras(30) - tras(120)) < 1e-9 && Math.abs(tras(60) - 0.99) < 0.01);
+assert.ok(alturaCamara(0, 2.2, 1 / 60) < 0.15, 'un cambio brusco de piso no mueve la cámara de golpe');
+// encuadre a la altura de Homer con la cámara del juego: (0, 4.2, 6.2) mirando a (0, 1.2, -6), campo 62
+const inclinacion = Math.atan(3 / 12.2), medio = 31 * Math.PI / 180;
+const arriba = 4.2 + 6.2 * Math.tan(medio - inclinacion), abajo = 4.2 - 6.2 * Math.tan(medio + inclinacion);
+const gravedad = 8 * 1.9 / 0.75 ** 2;
+for (const cuadros of [20, 30, 60, 144]) for (const [piso, alto] of [[0, 1.9], [2.2, 1.9], [0, 3.6], [2.2, 3.6], [0, 4.6]]) for (const picada of [false, true]) {
+  const dt = 1 / cuadros;
+  let y = piso, vy = Math.sqrt(2 * gravedad * alto), a = piso * 0.45, antes = a;
+  for (let t = 0; t < 2.5; t += dt) {
+    if (picada && vy < 0) vy = Math.min(vy, -16);
+    vy -= gravedad * dt; y = Math.max(0, y + vy * dt); // salta (desde la calle o un techo) y vuelve a la calle
+    a = alturaCamara(a, y, dt);
+    assert.ok(y + 2.3 < arriba + a && y > abajo + a + 0.3, `se sale del encuadre: ${[cuadros, piso, alto, picada, y, a]}`);
+    assert.ok(Math.abs(a - antes) <= 20 * dt, 'sin tirones');
+    antes = a;
+  }
+  assert.ok(a < 0.01, 'vuelve a la altura de la calle');
+}
+// deslizar: en el aire no se gasta más allá de agacharse; en el piso se cumple lo que queda
+let resto = DESLIZ;
+for (let i = 0; i < 120; i++) resto = restoDesliz(resto, false, 1 / 60);
+assert.ok(resto >= DESLIZ * 0.8 && resto < DESLIZ, 'tras 2 s cayendo sigue casi entero');
+let enPiso = 0;
+for (; resto > 0; enPiso++) resto = restoDesliz(resto, true, 1 / 60);
+assert.ok(enPiso / 60 >= 0.55);
+assert.equal(restoDesliz(0, false, 0.1), 0, 'sin pedirlo no aparece');
+assert.equal(restoDesliz(0.2, false, 0.1), 0.2, 'al salirse de un techo se guarda para el piso');
+const alCaer = alto => -Math.sqrt(2 * gravedad * alto);
+assert.equal(caidaRapida(alCaer(1.9), false), false, 'el salto normal no saca líneas');
+assert.equal(caidaRapida(-16, false), true, 'bajada de golpe');
+assert.equal(caidaRapida(alCaer(3.6), false), true, 'súper salto');
+assert.equal(caidaRapida(-16, true), false, 'en el piso no');
+console.log('control: todo bien');

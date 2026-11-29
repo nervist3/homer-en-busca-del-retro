@@ -1,5 +1,6 @@
-﻿import assert from 'node:assert/strict';
-import { tramo, contacto, NOMBRES_TRAMOS, disponibles, TECHO, RAMPA } from './tramos.js';
+import assert from 'node:assert/strict';
+import { tramo, contacto, NOMBRES_TRAMOS, disponibles, TECHO, RAMPA, CALMA, calentamiento, arcoZapatos } from './tramos.js';
+import { velocidadDe } from './logica.js';
 
 // contacto con vehículos y rampas
 const bus = { tipo: 'largo', largo: 18 }, rampa = { tipo: 'rampa', largo: RAMPA };
@@ -54,3 +55,41 @@ assert.ok(NOMBRES_TRAMOS.length >= 18);
 assert.ok(disponibles(0).length >= 6 && disponibles(0).length < disponibles(2).length);
 assert.equal(disponibles(9).length, NOMBRES_TRAMOS.length);
 console.log('tramos: todo bien');
+
+// salida tranquila: 6 a 8 segundos de chapas antes del primer tramo (se arranca a 14 m/s)
+const salida = calentamiento();
+assert.ok(CALMA / velocidadDe(0) >= 6 && CALMA / velocidadDe(0) <= 8);
+assert.ok(salida.length >= 30 && salida.every(o => o.clase === 'chapa' && o.d > 0 && o.d < CALMA - 5 && [-1, 0, 1].includes(o.carril)));
+for (let i = 1; i < salida.length; i++) assert.ok(salida[i].carril === salida[i - 1].carril || salida[i].d - salida[i - 1].d >= 5, 'hay tiempo de cambiar de carril');
+console.log('salida: todo bien');
+
+// respiro obligatorio (versión 11), con azar fijo para que se repita igual
+import { siguienteTramo, DIFICILES, DUROS_SEGUIDOS } from './tramos.js';
+const fijo = semilla => () => (semilla = (semilla * 48271) % 2147483647) / 2147483647;
+assert.ok([...DIFICILES].every(n => NOMBRES_TRAMOS.includes(n)) && !DIFICILES.has('paseo'));
+const carrera = (semilla, nivel) => {
+  const c = { nivel, tramos: 0, ultimo: '', reservado: undefined, duros: 0 }, azar = fijo(semilla);
+  return Array.from({ length: 60 }, () => { const t = siguienteTramo(c, azar); c.tramos++; return t.nombre; });
+};
+let forzados = 0;
+for (let s = 1; s <= 500; s++) {
+  const nombres = carrera(s * 7919, 1 + (s % 4));
+  assert.equal(nombres[0], 'filas');
+  let duros = 0;
+  for (const n of nombres) {
+    if (duros === DUROS_SEGUIDOS) { assert.equal(n, 'paseo', `semilla ${s}: falta el respiro`); forzados++; }
+    duros = n === 'paseo' ? 0 : duros + DIFICILES.has(n);
+  }
+}
+assert.ok(forzados > 500);
+assert.deepEqual(carrera(7, 3), carrera(7, 3));
+const cansado = { nivel: 3, tramos: 20, ultimo: 'convoy', reservado: 1, duros: DUROS_SEGUIDOS };
+const respiro = siguienteTramo(cansado, fijo(1));
+assert.ok(respiro.nombre === 'paseo' && respiro.objetos.every(o => o.clase === 'chapa' && o.carril !== 1) && cansado.duros === 0);
+console.log('respiro: todo bien');
+
+const alto = arcoZapatos(1, 100, 24, 3.6);
+assert.ok(alto.length === 9 && alto.every(c => c.clase === 'chapa' && c.carril === 1));
+assert.deepEqual([alto[0].d, alto[8].d], [100, 124]);
+assert.ok(Math.abs(alto[4].y - 4.4) < 1e-9 && Math.abs(alto[0].y - 0.8) < 1e-9 && Math.abs(alto[8].y - 0.8) < 1e-9);
+console.log('arco de zapatos: todo bien');

@@ -1,6 +1,7 @@
 // Noche con el relámpago del Catatumbo y lluvia. Cuándo toca cada cosa lo decide climaEn (logica.js)
 import * as THREE from 'three';
 import { sonidos } from './sonido.js';
+import { anochecer } from './piezas.js';
 
 const GOTAS = 320;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)'); // sin destellos si se pide menos movimiento
@@ -21,6 +22,7 @@ export function crearClima(escena, cielo, sol) {
   let rayo = 0, proximo = 3;
 
   return (clima, dt) => {
+    anochecer(clima.noche);
     if (clima.noche > 0.6 && !quieto.matches && (proximo -= dt) <= 0) {
       rayo = 0.35;
       proximo = 4 + Math.random() * 5;
