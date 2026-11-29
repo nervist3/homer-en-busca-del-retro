@@ -900,13 +900,15 @@ pintarMudo();
 let toque = null, ultimoToque = 0;
 renderer.domElement.addEventListener('pointerdown', e => {
   if (j?.intro > 0 && !j.pausa) { terminarIntro(); return; }
-  toque = { x: e.clientX, y: e.clientY }; });
+  toque = { x: e.clientX, y: e.clientY, hechos: new Set() }; });
 addEventListener('pointermove', e => {
   if (!toque) return;
   const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
-  mover(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'der' : 'izq') : (dy > 0 ? 'abajo' : 'arriba'));
-  toque = { x: e.clientX, y: e.clientY, movido: true }; // sin levantar el dedo se puede seguir deslizando
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
+  const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'der' : 'izq') : (dy > 0 ? 'abajo' : 'arriba');
+  // cada dirección vale una vez por toque: seguir arrastrando no salta dos carriles
+  if (!toque.hechos.has(dir)) mover(dir);
+  toque = { x: e.clientX, y: e.clientY, hechos: toque.hechos.add(dir), movido: true };
 });
 addEventListener('pointerup', e => {
   // un toque sin deslizar; dos seguidos sacan la tabla
