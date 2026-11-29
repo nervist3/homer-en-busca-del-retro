@@ -7,7 +7,8 @@ const NOMBRES = ['desodorante', 'globo67', 'camioneta_azul', 'camioneta_verde', 
   'basilica', 'monumento'];
 // de cerca se cambia a la versión detallada (modelos/cerca); los monumentos solo tienen una
 const SOLO_LEJOS = ['basilica', 'monumento'];
-const LEJOS = 24; // metros desde la cámara a partir de los que basta la versión liviana
+// shortcut: a 120 (el alcance de la cámara) casi todo se dibuja detallado; bajarlo si en celulares va lento
+const LEJOS = 120; // metros desde la cámara a partir de los que basta la versión liviana
 const originales = {}, detallados = {}, ajustados = {};
 
 export async function cargarModelos(loader) {
