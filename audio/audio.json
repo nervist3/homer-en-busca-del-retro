@@ -1,0 +1,31 @@
+{
+  "musica": {},
+  "voces": {
+    "¡No disparen, no disparen, soy estúpido!": "voces/bana_no_disparen.mp3",
+    "Homer, ¿ese pelo es retro?": "voces/bana_pelo_retro.mp3",
+    "¡Che, estos pugs son lo más retro de la galaxia!": "voces/bana_galaxia.mp3",
+    "¡Voy a ser el mayor retrolazo, boludo!": "voces/bana_retrolazo.mp3",
+    "¡Pará un poco, que me despeinás!": "voces/bana_despeinas.mp3",
+    "¿Y esas pilchas? Re poco retro.": "voces/bana_pilchas.mp3",
+    "¡Ni ahí me alcanzás, pibe!": "voces/bana_ni_ahi.mp3",
+    "¡Tomá, agarrate esta!": "voces/bana_toma.mp3",
+    "¡Ahí te va una cafetera, che!": "voces/bana_cafetera.mp3",
+    "¡Uh, casi te comés la buseta!": "voces/bana_buseta.mp3",
+    "¡Te la pusiste, boludo!": "voces/bana_te_la_pusiste.mp3",
+    "Seguí participando, campeón.": "voces/bana_participando.mp3",
+    "¡No, no, no! ¡Así no vale, che!": "voces/bana_no_vale.mp3",
+    "¡Está bien, está bien, llevate los perros!": "voces/bana_llevate.mp3",
+    "¡Bana, devolveme mis perros!": "voces/homer_devolveme.mp3",
+    "¡Esperate que ya voy!": "voces/homer_ya_voy.mp3",
+    "¡Qué molleja!": "voces/homer_molleja.mp3",
+    "¡Ay, mi madre!": "voces/homer_ay_mi_madre.mp3",
+    "¡Ahora sí, con Monster!": "voces/homer_monster.mp3",
+    "¡Esas empanadas están pegando!": "voces/homer_empanadas.mp3",
+    "¡Verity, activate!": "voces/homer_verity.mp3",
+    "¡Piks, venite pa' acá!": "voces/homer_piks.mp3",
+    "¡Ganda, mi niña!": "voces/homer_ganda.mp3",
+    "¡Por un pelito!": "voces/homer_pelito.mp3",
+    "¡Todavía no he terminado!": "voces/homer_no_termine.mp3",
+    "¡Los tengo, mis perros!": "voces/homer_los_tengo.mp3"
+  }
+}

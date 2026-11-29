@@ -1,0 +1,77 @@
+// Acabado visual: mundo curvado, sombras, cielo y contorno de dibujo. Todo barato para celular.
+import * as THREE from 'three';
+
+const CURVA = 0.0023; // cuánto cae el mundo con la distancia
+// se mete en el sombreador que usan todas las mallas, antes de que se compile ninguno
+THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('gl_Position = projectionMatrix * mvPosition;',
+  `float lejos = max( 0.0, - mvPosition.z - 7.0 );
+mvPosition.y -= ${CURVA} * lejos * lejos;
+gl_Position = projectionMatrix * mvPosition;`);
+
+function lienzo(w, h, dibujar) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  dibujar(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// cielo en degradado con nubes; el color del horizonte se usa también para la niebla
+export function cielo([arriba, medio, horizonte], nube) {
+  return lienzo(256, 512, c => {
+    const g = c.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, arriba); g.addColorStop(0.28, medio); g.addColorStop(0.46, horizonte); g.addColorStop(1, horizonte);
+    c.fillStyle = g; c.fillRect(0, 0, 256, 512);
+    c.fillStyle = nube;
+    for (const [x, y, r] of [[48, 92, 17], [196, 132, 22], [112, 38, 12], [30, 168, 11], [232, 62, 13]]) {
+      c.beginPath();
+      for (const [dx, dy, k] of [[-1.3, 0.25, 0.65], [-0.5, -0.2, 0.95], [0.45, -0.05, 0.85], [1.3, 0.3, 0.55], [0, 0.35, 0.9]]) {
+        c.moveTo(x + dx * r + r * k, y + dy * r * 0.7);
+        c.ellipse(x + dx * r, y + dy * r * 0.7, r * k, r * k * 0.55, 0, 0, Math.PI * 2);
+      }
+      c.fill();
+    }
+  });
+}
+
+// sombras pintadas: anclan las cosas al piso sin calcular luces
+let difusa, recta;
+function material(mapa) {
+  return new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+}
+const planos = {};
+export function sombra(ancho, largo, rectangular = false) {
+  difusa ??= material(lienzo(64, 64, c => {
+    const g = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+    g.addColorStop(0, '#000a'); g.addColorStop(0.65, '#0006'); g.addColorStop(1, '#0000');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  }));
+  recta ??= material(lienzo(64, 64, c => { c.shadowColor = '#0009'; c.shadowBlur = 9; c.fillStyle = '#0007'; c.fillRect(8, 3, 48, 58); }));
+  const clave = `${ancho}x${largo}`;
+  planos[clave] ??= new THREE.PlaneGeometry(ancho, largo, 1, Math.ceil(largo / 3)).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(planos[clave], rectangular ? recta : difusa);
+  m.renderOrder = -1;
+  return m;
+}
+
+// línea negra alrededor del personaje, como en los dibujos: una copia un poco más gorda vista por dentro
+export function contorno(raiz) {
+  const mallas = [];
+  raiz.traverse(o => { if (o.isSkinnedMesh) mallas.push(o); });
+  for (const o of mallas) {
+    o.geometry.computeBoundingBox();
+    const tam = o.geometry.boundingBox.getSize(new THREE.Vector3());
+    const grosor = (Math.max(tam.x, tam.y, tam.z) * 0.0055).toFixed(6);
+    const tinta = new THREE.MeshBasicMaterial({ color: 0x14100f, side: THREE.BackSide });
+    tinta.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normalize( normal ) * ${grosor};`);
+    };
+    tinta.customProgramCacheKey = () => `contorno${grosor}`;
+    const borde = new THREE.SkinnedMesh(o.geometry, tinta);
+    borde.position.copy(o.position); borde.quaternion.copy(o.quaternion); borde.scale.copy(o.scale);
+    borde.bind(o.skeleton, o.bindMatrix);
+    borde.frustumCulled = false;
+    o.parent.add(borde);
+  }
+}

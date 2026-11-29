@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Homer en busca del retro</title>
+<style>
+  :root { --anilla: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 34'%3E%3Cpath fill='%23141418' stroke='%23d7dde6' stroke-width='2' fill-rule='evenodd' d='M2 12a10 10 0 0 1 20 0v11a10 10 0 0 1-20 0zM12 6a5 5.5 0 1 0 .01 0zM7 21q5-3 10 0 1 8-5 8t-5-8z'/%3E%3C/svg%3E"); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #7ec8f2; font-family: system-ui, sans-serif; color: #fff; }
+  canvas { display: block; touch-action: none; }
+  .capa { position: fixed; text-shadow: 0 2px 4px #000a; pointer-events: none; }
+  #marcador { top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; display: flex; justify-content: space-between; font-weight: 800; font-size: 18px; }
+  #poder { top: calc(env(safe-area-inset-top) + 50px); left: 12px; right: 176px; font-weight: 800; }
+  #bana { top: 22%; left: 50%; transform: translateX(-50%); background: #fff; color: #111; text-shadow: none; border-radius: 14px; padding: 8px 12px; max-width: 80%; width: max-content; text-align: center; font-weight: 700; }
+  #pantalla { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0009; text-align: center; padding: 20px; }
+  #pantalla[hidden], #bana[hidden] { display: none; }
+  #marcador { align-items: center; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #0008; }
+  #marcador span { background: #0b1a33b3; border: 2px solid #ffffff55; border-radius: 30px; padding: 3px 11px; white-space: nowrap; }
+  #nivel { font-size: 13px; }
+  #chapas::before { content: ''; display: inline-block; width: 13px; height: 19px; margin-right: 6px; vertical-align: -3px; background: var(--anilla) center / contain no-repeat; }
+  .ficha { display: inline-flex; gap: 6px; align-items: center; margin: 0 6px 6px 0; padding: 3px 9px 3px 3px; background: #0b1a33c4; border: 2px solid var(--color); border-radius: 30px; }
+  .ficha[hidden] { display: none; }
+  .ficha b { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--color); color: #111; text-shadow: none; font-size: 14px; }
+  /* el nombre queda solo para lectores de pantalla */
+  .ficha span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ficha i { width: 46px; height: 7px; border-radius: 4px; background: var(--color); transform-origin: left; }
+  #peligro { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 70px 18px #e1111199; animation: latido .8s ease-in-out infinite alternate; }
+  @keyframes latido { from { opacity: .45; } to { opacity: 1; } }
+  #peligro[hidden], #cuenta[hidden] { display: none; }
+  #cuenta { top: 32%; left: 0; right: 0; text-align: center; font-size: 110px; font-weight: 900; color: #ffd21e; text-shadow: 0 6px 0 #000a; }
+  #premio { top: 40%; left: 0; right: 0; text-align: center; font-size: 22px; font-weight: 900; color: #ffd21e; opacity: 0; }
+  #premio.activo { animation: sube 1s ease-out; }
+  @keyframes sube { 0% { opacity: 0; transform: translateY(14px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); } }
+  @media (prefers-reduced-motion: reduce) { #peligro { animation: none; } #premio.activo { animation-name: aparece; } @keyframes aparece { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
+  #marcador #puntos { position: absolute; left: 50%; transform-origin: center; translate: -50% 0; font-size: 30px; font-weight: 900; background: none; border: 0; padding: 0; text-shadow: 0 3px 0 #000a, 0 0 6px #000a; }
+  #marcador #multi { background: #ffd21e; color: #111; text-shadow: none; border-color: #fff; font-size: 17px; }
+  /* el lugar se anuncia en grande; aquí queda para lectores de pantalla */
+  #marcador #nivel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #anuncio { top: 29%; left: 8px; right: 8px; text-align: center; font-size: 34px; font-weight: 900; opacity: 0; text-shadow: 0 4px 0 #000a, 0 0 10px #000a; }
+  #anuncio.record { color: #ffd21e; font-size: 40px; }
+  #anuncio.activo { animation: anuncia 2.2s ease-out; }
+  @keyframes anuncia { 0% { opacity: 0; transform: scale(.4); } 14% { opacity: 1; transform: scale(1.12); } 24%, 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1) translateY(-26px); } }
+  .voladora { position: fixed; left: 0; top: 0; width: 15px; height: 22px; pointer-events: none; z-index: 3; background: var(--anilla) center / contain no-repeat; }
+  .papelito { position: fixed; left: 0; top: 0; width: 8px; height: 13px; pointer-events: none; z-index: 4; }
+  @media (prefers-reduced-motion: reduce) { #anuncio.activo { animation-name: aparece; } }
+  .icono { position: fixed; top: calc(env(safe-area-inset-top) + 44px); width: 44px; height: 44px; padding: 0; font-size: 20px; background: #0007; color: #fff; z-index: 2; }
+  #pausa { right: 12px; }
+  #mudo { right: 64px; }
+  #efectos { right: 116px; }
+  #efectos[aria-pressed="false"] { filter: grayscale(1); opacity: .55; }
+  .icono[hidden] { display: none; }
+  #golpe { position: fixed; inset: 0; background: #e11; opacity: 0; pointer-events: none; }
+  #golpe.activo { animation: destello .6s ease-out; }
+  @keyframes destello { from { opacity: .55; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #golpe.activo { animation: none; } }
+  /* en el menú el centro queda libre para ver a Homer */
+  #pantalla { overflow-y: auto; justify-content: safe center; }
+  #marcador[hidden] { display: none; }
+  #pantalla[data-modo="inicio"], #pantalla[data-modo="victoria"] { justify-content: flex-start; background: linear-gradient(#000c, #0000 30%, #0000 55%, #000d 75%); padding: calc(env(safe-area-inset-top) + 100px) 20px calc(env(safe-area-inset-bottom) + 24px); }
+  #pantalla[data-modo="inicio"] #texto, #pantalla[data-modo="victoria"] #texto { margin-top: auto; font-size: 15px; }
+  #pantalla[data-modo="tienda"], #pantalla[data-modo="misiones"] { background: #000c; }
+  #pantalla[data-modo="tienda"], #pantalla[data-modo="misiones"] { gap: 10px; }
+  #tabla { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 18px; padding: 14px 16px; background: #0b6b3a; color: #fff; border: 3px solid #fff; }
+  #tabla[hidden] { display: none; }
+  #ventaja { position: fixed; left: 14px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 18px; padding: 14px 16px; border: 3px solid #fff; }
+  #texto { margin: 0; display: flex; flex-direction: column; gap: 6px; max-width: 360px; text-shadow: 0 1px 3px #000; }
+  #botones { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  button.segundo { background: #fff; font-size: 18px; padding: 10px 28px; }
+  button:disabled { opacity: .5; }
+  button[hidden], #lista[hidden] { display: none; }
+  #lista { list-style: none; margin: 0; padding: 0; width: min(100%, 420px); display: flex; flex-direction: column; gap: 10px; }
+  #lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #ffffff1f; border-radius: 14px; padding: 12px; text-align: left; }
+  #lista div { display: flex; flex-direction: column; gap: 4px; }
+  #lista button { font-size: 15px; padding: 10px 14px; flex: none; }
+  h1 { margin: 0; font-size: 32px; }
+  button { box-shadow: 0 4px 0 #0006; font: inherit; font-size: 22px; font-weight: 800; padding: 14px 34px; border: 0; border-radius: 40px; background: #ffd21e; color: #111; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="capa" id="marcador"><span id="multi">x1</span><span id="puntos">0</span><span id="chapas">0</span><span id="nivel">URBE</span></div>
+<div class="capa" id="anuncio" aria-live="polite"></div>
+<div class="capa" id="poder" aria-live="polite"></div>
+<div class="capa" id="bana" aria-live="polite" hidden></div>
+<div id="golpe"></div>
+<div id="peligro" hidden></div>
+<div class="capa" id="cuenta" aria-live="assertive" hidden></div>
+<div class="capa" id="premio" aria-live="polite"></div>
+<div id="pantalla">
+  <h1 id="titulo">Homer en busca del retro</h1>
+  <p id="texto" aria-live="polite"></p>
+  <ul id="lista" hidden></ul>
+  <div id="botones">
+    <button id="jugar" type="button" disabled>Cargando…</button>
+    <button id="abrirTienda" type="button" class="segundo" disabled>Tienda</button>
+    <button id="abrirMisiones" type="button" class="segundo" disabled>Misiones</button>
+    <button id="menu" type="button" class="segundo" hidden>Menú</button>
+  </div>
+</div>
+<button class="icono" id="efectos" type="button">✨</button>
+<button class="icono" id="mudo" type="button">🔊</button>
+<button class="icono" id="pausa" type="button" aria-label="Pausa" hidden>⏸</button>
+<button id="tabla" type="button" hidden>67</button>
+<button id="ventaja" type="button" hidden>🚀</button>
+<script type="module" src="juego.js"></script>
+</body>
+</html>

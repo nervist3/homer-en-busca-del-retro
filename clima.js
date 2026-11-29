@@ -1,0 +1,52 @@
+// Noche con el relámpago del Catatumbo y lluvia. Cuándo toca cada cosa lo decide climaEn (logica.js)
+import * as THREE from 'three';
+import { sonidos } from './sonido.js';
+
+const GOTAS = 320;
+const quieto = matchMedia('(prefers-reduced-motion: reduce)'); // sin destellos si se pide menos movimiento
+
+export function crearClima(escena, cielo, sol) {
+  const luces = [cielo.intensity, sol.intensity], color = cielo.color.clone(), azul = new THREE.Color(0x8fa6ff);
+  const puntos = new Float32Array(GOTAS * 6);
+  const gota = (i, y) => {
+    const x = Math.random() * 20 - 10, z = Math.random() * 36 - 30;
+    puntos.set([x, y, z, x + 0.03, y + 0.55, z - 0.12], i * 6);
+  };
+  for (let i = 0; i < GOTAS; i++) gota(i, Math.random() * 10);
+  const geometria = new THREE.BufferGeometry();
+  geometria.setAttribute('position', new THREE.BufferAttribute(puntos, 3));
+  const lluvia = new THREE.LineSegments(geometria, new THREE.LineBasicMaterial({ color: 0xd8ecff, transparent: true, depthWrite: false }));
+  lluvia.frustumCulled = false;
+  escena.add(lluvia);
+  let rayo = 0, proximo = 3;
+
+  return (clima, dt) => {
+    if (clima.noche > 0.6 && !quieto.matches && (proximo -= dt) <= 0) {
+      rayo = 0.35;
+      proximo = 4 + Math.random() * 5;
+      sonidos.trueno();
+    }
+    rayo = Math.max(0, rayo - dt);
+    // un destello y un segundo golpe de luz, sin parpadeo rápido
+    const luz = clima.noche > 0 ? Math.sin(rayo / 0.35 * Math.PI) : 0;
+    const oscuro = Math.min(0.72, clima.noche * 0.72 + clima.lluvia * 0.25) * (1 - luz * 0.7);
+    cielo.intensity = luces[0] * (1 - oscuro * 0.65);
+    sol.intensity = luces[1] * (1 - oscuro);
+    cielo.color.copy(color).lerp(azul, clima.noche);
+    escena.backgroundIntensity = (1 - oscuro) ** 2 + luz * 0.5; // el cielo oscurece más que las cosas
+    // la niebla parte siempre del color del lugar
+    if (escena.fog) {
+      escena.fog.base ??= escena.fog.color.clone();
+      escena.fog.color.copy(escena.fog.base).multiplyScalar(1 - oscuro);
+    }
+    lluvia.visible = clima.lluvia > 0;
+    if (!lluvia.visible) return;
+    lluvia.material.opacity = 0.55 * clima.lluvia;
+    for (let i = 0; i < GOTAS; i++) {
+      const k = i * 6, cae = 20 * dt;
+      puntos[k + 1] -= cae; puntos[k + 4] -= cae;
+      if (puntos[k + 1] < 0) gota(i, 9 + Math.random());
+    }
+    geometria.attributes.position.needsUpdate = true;
+  };
+}
