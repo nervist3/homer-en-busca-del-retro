@@ -15,6 +15,8 @@ import { sonidos, activar, callar, estaMudo, alternarMudo } from './sonido.js';
 import { musica, decir, callarVoz, precargarVoces } from './musica.js';
 import { VOCES } from './voces.js';
 
+const VERSION = 4;           // se ve en el menú: sirve para saber si el celular ya cargó los cambios
+const DESLIZADA = 45;        // píxeles que debe recorrer el dedo para contar como movimiento
 const ANCHO = 2.2;           // separación entre carriles
 const SALTO = 0.75;          // segundos de un salto a ras del piso
 const ALTURA_SALTO = 1.9;
@@ -519,6 +521,7 @@ function irAlMenu() {
     ...(diario ? [`🎁 Premio del día ${diario.racha} de ${DIARIO.length}: ${diario.chapas} chapas${diario.extra ? ', una tabla 67 y una ventaja' : ''}`] : []),
     'Desliza el dedo (o usa las flechas). Toca dos veces (o la tecla E) para usar la tabla 67.',
     `Récord: ${numero(record)} · ${saldo()} · x${multiplicador(metas)}`,
+    `Versión ${VERSION}`,
   ]);
 }
 function elemento(titulo, detalle, boton) {
@@ -904,7 +907,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointermove', e => {
   if (!toque) return;
   const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < DESLIZADA) return;
   const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'der' : 'izq') : (dy > 0 ? 'abajo' : 'arriba');
   // cada dirección vale una vez por toque: seguir arrastrando no salta dos carriles
   if (!toque.hechos.has(dir)) mover(dir);
