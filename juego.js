@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PUNTOS_POR_SEGUNDO, NIVELES, MEJORAS, PRECIOS, PRECIO_TABLA, PRECIO_VENTAJA, VENTAJA, ALTURA_TRAMPOLIN, climaEn, DURA_TABLA, duracionDe, leerMejoras, comprar, nivelDe, velocidadDe, loQueFalto, choca, COMBO, premioRaspando, premioCaja, FICHAS_JEFE, ladeoCamara, aperturaDe, sacudida, DEFORMA, deformacion, pisoBajo, RACHA, siguienteRacha, graciaAlAterrizar, reintentaConEspacio, alturaCamara, DESLIZ, restoDesliz, pisada, CAIDA_ALTA, caidaRapida } from './logica.js';
+import { PUNTOS_POR_SEGUNDO, NIVELES, MEJORAS, PRECIOS, PRECIO_TABLA, PRECIO_VENTAJA, VENTAJA, ALTURA_TRAMPOLIN, climaEn, DURA_TABLA, duracionDe, leerMejoras, comprar, nivelDe, velocidadDe, loQueFalto, choca, COMBO, premioRaspando, premioCaja, FICHAS_JEFE, ladeoCamara, aperturaDe, sacudida, DEFORMA, deformacion, pisoBajo, RACHA, siguienteRacha, graciaAlAterrizar, reintentaConEspacio, alturaCamara, DESLIZ, restoDesliz, pisada, CAIDA_ALTA, caidaRapida, resumenCuadros } from './logica.js';
 import { TECHO, FACTOR_MOVIL, CALMA, calentamiento, contacto, siguienteTramo, arcoZapatos } from './tramos.js';
 import { conjunto, multiplicador, palabraDe, leerMetas, avanzar, recogerLetra, abrirCaja, costoRevivir, cobrarDiario, lograr, LOGROS, DIARIO, DISENOS, eventoDe, elegirDiseno, avanzarEvento, cobrarEvento, anotarPartida } from './metas.js';
 import { TIRADOS, valla, buseta, larga, rampa, marca, chapa, hueco, callejero, trampolin, PODERES } from './piezas.js';
@@ -15,7 +15,7 @@ import { sonidos, activar, callar, estaMudo, alternarMudo, sfxCargados } from '.
 import { musica, decir, callarVoz, precargarAudio } from './musica.js';
 import { VOCES } from './voces.js';
 
-const VERSION = 17;          //se ve en el menú: sirve para saber si el celular ya cargó los cambios
+const VERSION = 19;          //se ve en el menú: sirve para saber si el celular ya cargó los cambios
 const DESLIZADA = 45;        // píxeles que debe recorrer el dedo para contar como movimiento
 const ESQUIVE = 0.38;        // segundos que dura la animación de cambiar de carril
 const ANCHO = 2.2;           // separación entre carriles
@@ -1440,7 +1440,31 @@ function cuadro(real) {
   perros.forEach((p, i) => ponerSombra(sombraPerros[i], p.grupo, p.grupo.visible));
   post.dibujar(escena, camara, imagen());
 }
-renderer.setAnimationLoop(() => cuadro(Math.min(reloj.getDelta(), 0.05)));
+// ---------- medidor de fluidez: solo aparece si la dirección termina en ?fps ----------
+const medidor = new URLSearchParams(location.search).has('fps') && Object.assign(document.createElement('pre'), { ariaHidden: 'true' });
+if (medidor) {
+  medidor.style.cssText = 'position:fixed;left:8px;top:38%;z-index:99;margin:0;padding:6px 8px;border-radius:8px;background:#000b;color:#7dffb0;font:12px/1.4 monospace;pointer-events:none';
+  document.body.append(medidor);
+  renderer.info.autoReset = false; // el posprocesado dibuja dos veces: se suman las dos
+}
+let muestras = [], antes = performance.now();
+function medir() {
+  const ahora = performance.now();
+  const dura = ahora - antes;
+  antes = ahora;
+  if (dura > 1000) return void (muestras = []); // carga o pestaña en segundo plano: no es un tirón del juego
+  muestras.push(dura);
+  const resumen = resumenCuadros(muestras);
+  if (!resumen) return;
+  muestras = [];
+  const { triangles, calls } = renderer.info.render;
+  medidor.textContent = `${resumen.fps} fps (peor ${resumen.peor} ms)\n${Math.round(triangles / 1000)} mil triángulos\n${calls} piezas\nnitidez ${renderer.getPixelRatio()} · ✨ ${post.activo() ? 'sí' : 'no'}\n${j ? NIVELES[j.nivel - 1] : 'menú'}`;
+}
+renderer.setAnimationLoop(() => {
+  if (medidor) renderer.info.reset();
+  cuadro(Math.min(reloj.getDelta(), 0.05));
+  if (medidor) medir();
+});
 
 cargar().then(() => { for (const id of ['jugar', 'abrirTienda', 'abrirMisiones', 'abrirPerfil']) $(id).disabled = false; irAlMenu(); })
   .catch(e => { console.error(e); $('jugar').textContent = 'No cargaron los modelos'; });

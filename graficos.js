@@ -67,6 +67,7 @@ export function sombraGuia(ancho, largo) {
 }
 
 // línea negra alrededor del personaje, como en los dibujos: una copia un poco más gorda vista por dentro
+const HUNDIDO = '0.07'; // metros; menos deja grietas, mucho más borra las líneas entre brazo y cuerpo
 export function contorno(raiz) {
   const mallas = [];
   raiz.traverse(o => { if (o.isSkinnedMesh) mallas.push(o); });
@@ -76,7 +77,12 @@ export function contorno(raiz) {
     const grosor = (Math.max(tam.x, tam.y, tam.z) * 0.0055).toFixed(6);
     const tinta = new THREE.MeshBasicMaterial({ color: 0x14100f, side: THREE.BackSide });
     tinta.onBeforeCompile = s => {
-      s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normalize( normal ) * ${grosor};`);
+      s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normalize( normal ) * ${grosor};`)
+        // la copia se dibuja un poco más al fondo (sin moverla en pantalla): así solo asoma en la silueta
+        // y no se cuela por los pliegues como grietas negras
+        .replace('#include <project_vertex>', `#include <project_vertex>
+vec4 atras = projectionMatrix * vec4( mvPosition.xy, mvPosition.z - ${HUNDIDO}, 1.0 );
+gl_Position.z = atras.z / atras.w * gl_Position.w;`);
     };
     tinta.customProgramCacheKey = () => `contorno${grosor}`;
     const borde = new THREE.SkinnedMesh(o.geometry, tinta);

@@ -165,3 +165,9 @@ export function fila(nivel, azar = Math.random) {
     return { carril, tipo };
   });
 }
+
+// medidor de fluidez: con medio segundo de cuadros (en ms) da la media por segundo y el cuadro más lento
+export function resumenCuadros(ms) {
+  const total = ms.reduce((a, b) => a + b, 0);
+  return total < 500 ? null : { fps: Math.round(ms.length * 1000 / total), peor: Math.round(Math.max(...ms)) };
+}

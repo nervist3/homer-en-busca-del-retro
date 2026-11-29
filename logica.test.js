@@ -162,3 +162,11 @@ assert.equal(caidaRapida(-16, false), true, 'bajada de golpe');
 assert.equal(caidaRapida(alCaer(3.6), false), true, 'súper salto');
 assert.equal(caidaRapida(-16, true), false, 'en el piso no');
 console.log('control: todo bien');
+
+{
+  const { resumenCuadros } = await import('./logica.js');
+  const { default: assert } = await import('node:assert/strict');
+  assert.equal(resumenCuadros([16, 16]), null);
+  assert.deepEqual(resumenCuadros([...Array(29).fill(16), 80]), { fps: 55, peor: 80 });
+  console.log('medidor: todo bien');
+}
