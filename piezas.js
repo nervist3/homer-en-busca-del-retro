@@ -113,7 +113,7 @@ const conEjes = (g, soportes) => { g.add(...soportes); g.userData.ejes = soporte
 
 // luz de cruce: un halo naranja que no depende de la luz del escenario
 let materialCruce, geometriaCruce;
-function luzCruce() {
+export function luzCruce() {
   if (!materialCruce) {
     const c = document.createElement('canvas');
     c.width = c.height = 64;

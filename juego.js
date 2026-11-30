@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PUNTOS_POR_SEGUNDO, NIVELES, MEJORAS, PRECIOS, PRECIO_TABLA, PRECIO_VENTAJA, VENTAJA, ALTURA_TRAMPOLIN, DURA_TABLA, duracionDe, leerMejoras, comprar, nivelDe, loQueFalto, choca, COMBO, premioRaspando, premioCaja, FICHAS_JEFE, ladeoCamara, aperturaDe, sacudida, DEFORMA, deformacion, pisoBajo, RACHA, siguienteRacha, graciaAlAterrizar, reintentaConEspacio, alturaCamara, DESLIZ, restoDesliz, pisada, CAIDA_ALTA, caidaRapida, resumenCuadros, nitidez, vigilarFluidez, estallidoDe, poderDeEstela, PLAZO_REVIVIR, restoRevivir, velocidadReal, cruza, ANCHO, SEGUIR, SALTO, GRAVEDAD, IMPULSO, BAJADA } from './logica.js';
+import { PUNTOS_POR_SEGUNDO, NIVELES, MEJORAS, PRECIOS, PRECIO_TABLA, PRECIO_VENTAJA, VENTAJA, ALTURA_TRAMPOLIN, DURA_TABLA, duracionDe, leerMejoras, comprar, nivelDe, loQueFalto, choca, COMBO, premioRaspando, premioCaja, FICHAS_JEFE, ladeoCamara, aperturaDe, sacudida, DEFORMA, deformacion, pisoBajo, RACHA, siguienteRacha, graciaAlAterrizar, reintentaConEspacio, alturaCamara, DESLIZ, restoDesliz, pisada, CAIDA_ALTA, caidaRapida, resumenCuadros, nitidez, vigilarFluidez, estallidoDe, PLAZO_REVIVIR, restoRevivir, velocidadReal, cruza, ANCHO, SEGUIR, SALTO, GRAVEDAD, IMPULSO, BAJADA } from './logica.js';
 import { TECHO, techoDe, FACTOR_MOVIL, CALMA, calentamiento, contacto, siguienteTramo, arcoZapatos, vehiculos, MALTA_DESDE, aLimpiar, huecoDe } from './tramos.js';
 import { conjunto, multiplicador, palabraDe, leerMetas, avanzar, recogerLetra, abrirCaja, costoRevivir, PRECIO_MALTA, comprarMalta, cobrarDiario, lograr, LOGROS, DIARIO, DISENOS, eventoDe, elegirDiseno, avanzarEvento, cobrarEvento, anotarPartida, anotarInfinito, EMPANADAS, elegirEmpanada, anotarRecord, fechaDe } from './metas.js';
-import { TIRADOS, valla, buseta, larga, rampa, marca, chapa, hueco, callejero, trampolin, PODERES, busCruza, malta, BUSETAS, carro, cava, charco } from './piezas.js';
+import { TIRADOS, valla, buseta, larga, rampa, marca, chapa, hueco, callejero, trampolin, PODERES, busCruza, malta, BUSETAS, carro, cava, charco, luzCruce } from './piezas.js';
 import { giroDe, maniobra, destella, LUZ } from './ruedas.js';
+import { factorDe, estorba, BUS_RUEDAS, ACERCA } from './marcha.js';
+import { buscarCorte, iniciar, avanzarCorte, ventana } from './cortes.js';
 import { crearClima } from './clima.js';
 import { crearEscenarios, letrero } from './escenarios.js';
 import { cargarModelos, modelo, detalle } from './modelos3d.js';
@@ -20,7 +22,7 @@ import { peligros, elegirCarril, MIRA_PASEO, tiroDe, SUELTA, FIN, panicoDe, POSE
 import { FESTEJO, velocidadInfinito, enVuelta, climaInfinito, proximoToken, CERCA_TOKEN, seEscapa } from './infinito.js';
 import { tokenPirata, animarToken } from './token.js';
 
-const VERSION = 31;        //se ve en el menú: sirve para saber si el celular ya cargó los cambios
+const VERSION = 41;       //se ve en el menú: sirve para saber si el celular ya cargó los cambios
 const DESLIZADA = 45;        // píxeles que debe recorrer el dedo para contar como movimiento
 const ESQUIVE = 0.38;        // segundos que dura la animación de cambiar de carril
 // carril, salto y bajada rápida vienen de logica.js (los mismos que usa la simulación de simular.js)
@@ -38,7 +40,7 @@ const BURLA = 2.2;           // segundos de burla de Bana
 const INTRO = 4.2;           // el robo de los perros, una vez por sesión
 const SALIDA = 1.1;          // la cámara gira hasta la espalda de Homer, una vez por sesión
 const ESPERA = 500;          // ms sin botones al perder, para que no cuente un toque de la carrera
-const PISTAS = [[3, 'Desliza a los lados para cambiar de carril'], [45, 'Desliza hacia arriba para saltar'], [90, 'Desliza hacia abajo para deslizarte'],
+const PISTAS = [[3, 'Desliza a los lados: las busetas no se saltan, se esquivan'], [45, 'Desliza hacia arriba para saltar'], [90, 'Desliza hacia abajo para deslizarte'],
   [135, 'Sube por las rampas amarillas y corre por los techos'], [185, 'Toca dos veces para usar la tabla 67: aguanta un choque']];
 const PODER = {
   monster: { nombre: 'Monster', icono: '⚡', color: 0x6dff3b }, empanada: { nombre: 'Empanada voladora', icono: '🥟', color: 0xe9a83c }, verity: { nombre: 'VERITY', icono: '🙂', color: 0xffd500 },
@@ -143,7 +145,9 @@ const OBSTACULOS = {
   alto: valla,
   hueco,
   perro: o => { const g = new THREE.Group(), animal = callejero(); animal.rotation.y = o.carril > o.desde ? Math.PI / 2 : -Math.PI / 2; g.add(animal); return g; },
-  bloque: o => o.desde === undefined ? buseta(Math.floor(Math.random() * BUSETAS)) : busCruza(Math.sign(o.carril - o.desde)),
+  // el bus claro en marcha lleva las ruedas que giran (las del bus que se cambia, con la luz apagada)
+  bloque: o => o.desde !== undefined ? busCruza(Math.sign(o.carril - o.desde))
+    : o.f && o.modelo === BUS_RUEDAS ? busCruza(1) : buseta(o.modelo ?? Math.floor(Math.random() * BUSETAS)),
   largo: o => o.alto ? cava(o.largo) : larga(Math.floor(Math.random() * 3), o.largo),
   movil: o => larga(1, o.largo, true),
   carro,
@@ -191,7 +195,7 @@ function cruzar(o) {
 // el bus que se cambia: luz intermitente y carrocería inclinada; devuelve cuánto se ha movido de lado
 function senalar(o) {
   const calma = quietud.matches, { avance, luz, ladeo } = maniobra(o.m.position.z, calma), { cuerpo, ejes } = o.m.userData;
-  if (luz) o.desdeLuz ??= performance.now();
+  if (luz && o.desdeLuz === undefined) { o.desdeLuz = performance.now(); sonidos.corneta(); }
   o.m.userData.luz.visible = luz && destella((performance.now() - o.desdeLuz) / 1000, calma);
   // gira sobre la altura del eje, para que las ruedas del modelo no se salgan de las que giran
   const giro = ladeo * Math.sign(o.carril - o.desde), alto = ejes[0].parent.position.y;
@@ -199,10 +203,39 @@ function senalar(o) {
   cuerpo.position.set(alto * Math.sin(giro), alto * (1 - Math.cos(giro)), 0);
   return avance;
 }
-// las ruedas giran según lo que el vehículo avanza por la calle: el que viene en contra, lo que se acerca
-// de más; el que cambia de carril, al mismo ritmo desde que enciende la luz. En ahorro no se dibujan
+// corte de carril (cortes.js): se le pone la direccional (el bus claro ya la trae), la marca en el piso y suena la corneta
+function avisarCorte(o) {
+  const bajo = o.tipo === 'carro', luz = o.m.userData.luz ?? luzCruce();
+  if (!o.m.userData.luz) o.m.add(luz);
+  luz.position.set(Math.sign(o.carril - o.desde) * 0.72, bajo ? 0.65 : 1, bajo ? 0.1 : 0.9);
+  o.luz = luz;
+  o.senal = marca();
+  o.m.add(o.senal);
+  sonidos.corneta();
+}
+function cortar(o, dt) {
+  const calma = quietud.matches, { avance, luz, ladeo, listo } = avanzarCorte(o, dt, calma);
+  const de = o.corte.desde, giro = ladeo * Math.sign(o.carril - de), { cuerpo, ejes } = o.m.userData;
+  o.m.position.x = THREE.MathUtils.lerp(de, o.carril, avance) * ANCHO;
+  o.senal.position.x = o.carril * ANCHO - o.m.position.x;
+  o.senal.visible = !listo;
+  o.luz.visible = luz && destella(o.corte.t, calma);
+  // se inclina la carrocería (el primer hijo); el bus con ruedas, a la altura del eje (como en senalar)
+  (cuerpo ?? o.m.children[0]).rotation.z = giro;
+  if (cuerpo) { const alto = ejes[0].parent.position.y; cuerpo.position.set(alto * Math.sin(giro), alto * (1 - Math.cos(giro)), 0); }
+}
+// solo para probar (window.depurar): pone una camioneta al lado de Homer y la hace cortarle ya, sin las reglas
+function forzarCorte() {
+  if (!j) return;
+  const f = ACERCA.camioneta, [min] = ventana(j.velocidad, f);
+  crear({ clase: 'obstaculo', tipo: 'bloque', modelo: 0, f, carril: j.carril === 0 ? 1 : 0, d: j.recorrido + (min + 2) / f, largo: 0 });
+  avisarCorte(iniciar(objetos.at(-1), j.carril));
+  return objetos.at(-1);
+}
+// las ruedas giran según lo que el vehículo avanza por la calle: el que viene en marcha, lo que se acerca
+// de más; el que cambia de carril, al ritmo del bus en contra desde que enciende la luz. En ahorro no se dibujan
 function rodar(o) {
-  const z = o.m.position.z, avanzado = o.tipo === 'movil' ? z * (1 - 1 / FACTOR_MOVIL) : Math.max(0, z - LUZ) * (FACTOR_MOVIL - 1);
+  const z = o.m.position.z, f = factorDe(o), avanzado = f !== 1 ? z * (1 - 1 / f) : Math.max(0, z - LUZ) * (FACTOR_MOVIL - 1);
   for (const eje of o.m.userData.ejes) {
     eje.visible = !ahorro && z > -60; // más lejos no se distingue el giro
     eje.rotation.x = giroDe(avanzado, eje.userData.radio);
@@ -219,7 +252,7 @@ function crear(o) {
     : o.clase === 'trampolin' ? trampolin()
     : o.clase === 'charco' ? charco()
     : o.tipo === 'tabla' ? tablaSuelta() : PODERES[o.tipo]();
-  const z = (j.recorrido - o.d) * (o.tipo === 'movil' ? FACTOR_MOVIL : 1);
+  const z = (j.recorrido - o.d) * factorDe(o);
   m.position.set(o.carril * ANCHO, o.y ?? (o.clase === 'obstaculo' ? 0 : 1.1), z);
   if (SOLIDOS.includes(o.tipo) || o.tipo === 'carro') {
     const s = sombra(2.5, o.largo + 0.9, true);
@@ -487,14 +520,15 @@ function moverBana(dt) {
   animBana.torso.weight = 1 - tiro.peso;
   // pánico en la persecución final, cuando Homer ya va cerca
   const panico = j.jefe ? panicoDe(j.jefe.faltan, FICHAS_JEFE) : 0;
-  if (panico && !j.panico) { j.panico = true; callarVoz(); if (decir(PANICO, 3)) aviso(`Bana: ${PANICO}`, 2.5); }
+  if (panico && !j.panico) { j.panico = true; callarVoz(); decir(PANICO, 3); }
   j.pesoPanico += (panico - j.pesoPanico) * Math.min(1, dt * 3);
   // mirar atrás burlándose: al hacer tropezar a Homer, cuando habla y de vez en cuando
   j.burla = Math.max(0, j.burla - dt);
   j.burlaEn -= dt;
   if (j.burlaEn <= 0) { j.burla = Math.max(j.burla, BURLA); j.burlaEn = 7 + Math.random() * 5; }
   const b = 1 - j.burla / BURLA;
-  const hablando = !$('bana').hidden && $('bana').textContent.startsWith('Bana');
+  j.habla = Math.max(0, (j.habla ?? 0) - dt);
+  const hablando = j.habla > 0; // mientras suena su frase, Bana se voltea
   const atras = (1 - j.pesoPanico) * Math.max(hablando ? 1 : 0, j.burla > 0 ? Math.min(1, b * 6, (1 - b) * 6) : 0);
   j.atras += (atras - j.atras) * Math.min(1, dt * 8);
   w.atras = j.atras * (1 - tiro.peso);
@@ -603,7 +637,6 @@ const perros = [
 ];
 // logro de cada llegada y la burla escrita de Bana donde no hay perro que rescatar (sin voz grabada)
 const LLEGADAS = [['piks', 2], ['casco', 3], ['ganda', 4]];
-const BURLAS = { 3: 'Bana: ¡Por la Curva de Molina no me alcanzás, che! Ganda se viene a URBE conmigo' };
 for (const p of perros) { p.grupo.visible = false; p.grupo.scale.setScalar(2); escena.add(p.grupo); }
 function seguir(dt) {
   const apretados = homer.position.y > 1 ? 0.55 : 1.05; // en los techos van más juntos
@@ -635,11 +668,11 @@ function aviso(texto, segundos = 3) {
   $('bana').hidden = false;
   j.frase = segundos;
 }
-// alguien dice algo propio de ese momento. globo: escribirlo arriba de la pista
-function hablar(quien, momento, { prioridad = 1, globo = false, nota = '', segundos = 3 } = {}) {
+// alguien dice algo propio de ese momento (solo voz, sin globo de texto)
+function hablar(quien, momento, { prioridad = 1 } = {}) {
   const [texto] = azar(VOCES[quien][momento]);
   if (!decir(texto, prioridad)) return false;
-  if (globo) aviso(`${quien}: ${texto}${nota}`, segundos);
+  if (quien === 'Bana' && j) j.habla = 3;
   return true;
 }
 // una frase detrás de otra, solo si la partida sigue siendo la misma
@@ -963,7 +996,7 @@ function empezar() {
     y: 0, vy: 0, enSuelo: true, aire: 0, pideSalto: 0, desliz: 0, poder: {}, gracia: 0, aplaste: 0, estira: 0, sacude: 0, deAlto: false, vapor: 0, montado: false, subir: 0, ola: 0, flex: 0, ladeo: 0, peso: 0, techo: 0, polvo: 0, rodar: 0, rueda: false, voltea: false, burla: 0,
     banaCarril: 0, banaQuieto: 0, banaPiso: 0, burlaEn: 8, atras: 0, panico: false, pesoPanico: 0, faseBana: 0, sudor: 0,
     intro: introVista || quietud.matches ? 0 : INTRO, salida: introVista || quietud.matches ? 0 : SALIDA, jefe: null, velocidad: 14, estela: 0, congela: 0, lento: 0, combo: 0, tiempoCombo: 0, racha: 0, tiempoRacha: 0, batido: false, marca: record, tropiezo: 0, cambio: 0, cuenta: 0, ultimo: '', duros: 0, alto: 0,
-    frase: 5, nivel: 1, multiplicador: multiplicador(metas), revividas: 0, malta: MALTA_DESDE, tiro: 1.5,
+    frase: 5, ultimoCorte: -Infinity, nivel: 1, multiplicador: multiplicador(metas), revividas: 0, malta: MALTA_DESDE, tiro: 1.5,
     // Modo Infinito: infinito es el metro en que empezó (undefined: aún no); token, desde qué metro toca el siguiente
     festejo: 0, infinito: undefined, token: undefined, apariciones: 0, huidas: 0, tokens: 0, neon: 0,
     pista: localStorage.getItem('homer.tutorial') ? PISTAS.length : 0,
@@ -979,9 +1012,10 @@ function empezar() {
   if (j.intro > 0) {
     banaBurla();
     perrosHacen('reposo');
-    hablar('Bana', 'intro', { prioridad: 3, globo: true, nota: ' (toca para saltar)', segundos: 2.2 });
+    hablar('Bana', 'intro', { prioridad: 3 });
+    aviso('Toca para saltar', 2.2);
     const partida = j;
-    luego(2.1, partida, () => { if (partida.intro > 0) hablar('Homer', 'intro', { prioridad: 3, globo: true, segundos: 2.2 }); });
+    luego(2.1, partida, () => { if (partida.intro > 0) hablar('Homer', 'intro', { prioridad: 3 }); });
     presentar(0);
   }
   else {
@@ -1089,8 +1123,7 @@ function chocar() {
   posar('caer', 0);
   sonidos.choque();
   vibrar(220);
-  efectos.sinEstela(); // quieta detrás del caído se vería como una mancha
-  efectos.soltar(0xffffff, homer.position.x, homer.position.y + 1, 0, { n: 24, fuerza: 2, tam: 0.16, vida: 0.7 });
+  efectos.soltar(0xffffff, homer.position.x, homer.position.y + 1, 0, { n: 24, fuerza: 2, tam: 0.16, vida: 0.7, luz: true });
   destello();
   pintarPoderes();
   $('tabla').hidden = true;
@@ -1107,7 +1140,7 @@ function golpe(o) {
   j.sacude = 0.22;
   quitar(o);
   sonidos.choque();
-  efectos.soltar(PODER.tabla.color, homer.position.x, homer.position.y + 0.5, 0, { n: 20, fuerza: 2, tam: 0.15, vida: 0.7 });
+  efectos.soltar(PODER.tabla.color, homer.position.x, homer.position.y + 0.5, 0, { n: 20, fuerza: 2, tam: 0.15, vida: 0.7, luz: true });
   aviso('¡La tabla 67 te salvó!', 2);
   ganarLogro('salvado');
   return false;
@@ -1143,7 +1176,7 @@ function espuma() {
   for (const o of aLimpiar(objetos, j.recorrido)) quitar(o);
   objetos = objetos.filter(o => !o.fuera);
   const e = estallidoDe(ahorro, quietud.matches);
-  efectos.estallido(homer, e.particulas);
+  efectos.estallido(homer, e);
   if (e.destello) fogonazo();
   if (!quietud.matches) for (const z of [-3, -12, -24]) for (const [i, color] of [0xffffff, 0xffe9a8, 0xd98a1f].entries())
     efectos.soltar(color, (i - 1) * ANCHO, 0.8, z, { n: ahorro ? 2 : 6, fuerza: 2, tam: 0.22, vida: 1, crece: 1.5, sube: 1 });
@@ -1185,7 +1218,7 @@ function tropezar() {
   aviso('¡Cuidado! Otro tropiezo y pierdes', 2.5);
   hablar(azar(['Bana', 'Homer']), 'tropiezo', { prioridad: 3 });
   const d = j.recorrido + 44;
-  if (!objetos.some(o => o.clase === 'obstaculo' && o.carril === j.carril && d > o.d - 14 && d < o.d + (o.largo || 0) + 14))
+  if (libreEn(objetos, j.carril, d, 14, j.recorrido))
     crear({ clase: 'obstaculo', tipo: 'bajo', carril: j.carril, d, largo: 0 });
 }
 // premio por quitarse en el último momento
@@ -1220,7 +1253,7 @@ function mover(dir) {
     j.cambio = 0.3;
     j.esquive = ESQUIVE;
     sonidos.carril();
-    if (j.enSuelo) efectos.soltar(0xfff3b0, homer.position.x, j.y + 0.15, 0.1, { n: 6, fuerza: 0.9, tam: 0.045, vida: 0.25, haciaAtras: 2 });
+    if (j.enSuelo) efectos.soltar(0xfff3b0, homer.position.x, j.y + 0.15, 0.1, { n: 6, fuerza: 0.9, tam: 0.035, vida: 0.25, haciaAtras: 2, luz: true, estira: 0.08 });
   }
   if (j.poder.empanada > 0) return;
   if (dir === 'arriba') j.pideSalto = 0.18; // si falta un pelín para aterrizar, salta al tocar el piso
@@ -1352,12 +1385,13 @@ function pintarCaritas() {
   [...el.children].forEach((c, i) => c.classList.toggle('lleva', i < tengo));
   el.setAttribute('aria-label', `Caritas Verity: ${tengo} de ${FICHAS_JEFE}`);
 }
-const libre = (carril, d, margen) => libreEn(objetos, carril, d, margen);
+const libre = (carril, d, margen) => libreEn(objetos, carril, d, margen, j.recorrido);
 // persecución final y Modo Infinito: Bana tira cosas; solo en la persecución salen las caritas
 function pelear(dt) {
   j.tiro -= dt;
   // uno, un par o tres en diagonal (bana.js); si no caben, lo intenta en el cuadro siguiente
-  const tiros = j.tiro <= 0 ? tanda(j.recorrido + 44, libre) : [];
+  // mientras un vehículo le está cortando el paso, Bana espera
+  const tiros = j.tiro <= 0 && !objetos.some(o => o.corte && o.desde !== undefined) ? tanda(j.recorrido + 44, libre) : [];
   for (const t of tiros) crear({ clase: 'obstaculo', tipo: 'bajo', largo: 0, ...t });
   if (tiros.length) j.tiro = esperaTiro(tiros.length);
   const jefe = j.jefe;
@@ -1411,7 +1445,6 @@ function entrarInfinito() {
   sonidos.record();
   mostrarJuego();
   $('infinito').hidden = false;
-  aviso('Bana: ¡Llevate los perros, pero el Token Pirata es mío!', 4);
   contar(0);
 }
 // al acercarse: casi siempre se teletransporta más lejos con un audio meme, y sube multiplicador y velocidad
@@ -1422,7 +1455,7 @@ function teletransportar(o) {
   j.huidas++;
   j.multiplicador++;
   j.token = proximoToken(j.recorrido);
-  for (const color of [0xff3fb4, 0x3dfcff]) efectos.soltar(color, x, y, z, { n: ahorro ? 8 : 20, fuerza: 2.4, tam: 0.14, vida: 0.6 });
+  for (const color of [0xff3fb4, 0x3dfcff]) efectos.soltar(color, x, y, z, { n: ahorro ? 8 : 20, fuerza: 2.4, tam: 0.14, vida: 0.6, luz: true });
   sonidos.teletransporte();
   callarVoz();
   decir(azar(MEME), 3);
@@ -1464,7 +1497,7 @@ function abrirSorpresa() {
 function chapasEnArco(carril, d, velocidad) {
   const duracion = 2 * IMPULSO_ZAPATOS / GRAVEDAD;
   for (const c of arcoZapatos(carril, d, velocidad * duracion, ALTURA_ZAPATOS))
-    if (!objetos.some(o => SOLIDOS.includes(o.tipo) && o.carril === carril && c.d > o.d - 1 && c.d < o.d + o.largo + 1)) crear(c);
+    if (!objetos.some(o => SOLIDOS.includes(o.tipo) && o.carril === carril && c.d > o.d - 1 && c.d < o.d + o.largo + 1) && !estorba(objetos, { ...c, nace: j.recorrido })) crear(c);
 }
 function preparar(velocidad) {
   while (j.siguiente - j.recorrido < VISTA) {
@@ -1476,11 +1509,14 @@ function preparar(velocidad) {
     const hueco = huecoDe(j.infinito !== undefined ? NIVELES.length : j.nivel, velocidad); // el infinito, siempre con el de URBE
     const enHueco = inicio + t.largo + hueco / 2;
     j.tramos++;
-    // en el espacio entre tramos aparecen poderes y las letras del reto
-    if (j.tramos % 5 === 3) crear({ clase: 'poder', tipo: azar(SORTEO), carril: azar([-1, 0, 1]), d: enHueco });
-    const palabra = palabraDe(metas.reto.fecha);
-    if (j.tramos % 4 === 2 && metas.reto.letras < palabra.length) crear({ clase: 'letra', tipo: palabra[metas.reto.letras], carril: azar([-1, 0, 1]), d: enHueco });
-    if (j.tramos % 10 === 5) crear({ clase: 'poder', tipo: 'caja', carril: azar([-1, 0, 1]), d: enHueco });
+    // en el espacio entre tramos aparecen poderes y las letras del reto, nunca donde pasará un vehículo en marcha
+    const libres = [-1, 0, 1].filter(c => !estorba(objetos, { clase: 'poder', carril: c, d: enHueco, nace: j.recorrido }));
+    if (libres.length) {
+      if (j.tramos % 3 === 1) crear({ clase: 'poder', tipo: azar(SORTEO), carril: azar(libres), d: enHueco });
+      const palabra = palabraDe(metas.reto.fecha);
+      if (j.tramos % 2 === 0 && metas.reto.letras < palabra.length) crear({ clase: 'letra', tipo: palabra[metas.reto.letras], carril: azar(libres), d: enHueco });
+      if (j.tramos % 6 === 5) crear({ clase: 'poder', tipo: 'caja', carril: azar(libres), d: enHueco });
+    }
     // mientras duren los zapatos, un arco en cada espacio invita a saltar
     if ((j.poder.zapatos ?? 0) * velocidad > enHueco - j.recorrido) chapasEnArco(azar([-1, 0, 1]), enHueco - velocidad / 2, velocidad);
     j.siguiente = inicio + t.largo + hueco;
@@ -1490,7 +1526,7 @@ const punto = new THREE.Vector3(), atraer = new THREE.Vector3(); // de uso pasaj
 // al agarrar o activar un poder: todo el juego espera un instante; esa pausa no se suma a la de un golpe
 function festejar() {
   const e = estallidoDe(ahorro, quietud.matches);
-  efectos.estallido(homer, e.particulas);
+  efectos.estallido(homer, e);
   rayos();
   if (e.destello) fogonazo();
   j.congela = Math.max(j.congela, e.pausa);
@@ -1506,7 +1542,7 @@ function recoger(o) {
     sonidos.chapa(j.racha);
     const enPantalla = punto.copy(o.m.position).project(camara);
     volarChapa((enPantalla.x + 1) / 2 * innerWidth, (1 - enPantalla.y) / 2 * innerHeight);
-    if (quietud.matches) efectos.soltar(0x9cff5c, x, y, z, { n: 4, tam: 0.07, vida: 0.3 });
+    if (quietud.matches) efectos.soltar(0x9cff5c, x, y, z, { n: 4, tam: 0.07, vida: 0.3, luz: true });
     else efectos.estrella(x, y, z);
     return sumar('chapas', 1);
   }
@@ -1516,7 +1552,7 @@ function recoger(o) {
     pintarMaltas();
     saltar('maltas');
     sonidos.mision();
-    efectos.soltar(0xffb300, x, y, z, { n: 18, fuerza: 1.6, tam: 0.14, vida: 0.7 });
+    efectos.soltar(0xffb300, x, y, z, { n: 18, fuerza: 1.6, tam: 0.14, vida: 0.7, luz: true });
     return aviso('¡Una Malta! Sirve para revivir', 2.5);
   }
   if (o.clase === 'ficha') {
@@ -1534,7 +1570,7 @@ function recoger(o) {
     j.token = proximoToken(j.recorrido);
     guardar();
     festejar();
-    efectos.soltar(0xff3fb4, x, y, z, { n: ahorro ? 12 : 30, fuerza: 2.5, tam: 0.15, vida: 0.8 });
+    efectos.soltar(0xff3fb4, x, y, z, { n: ahorro ? 12 : 30, fuerza: 2.5, tam: 0.15, vida: 0.8, luz: true });
     confeti(120);
     anunciar('☠ ¡TOKEN PIRATA!', 'infinito');
     sonidos.record();
@@ -1547,7 +1583,7 @@ function recoger(o) {
   if (o.clase === 'letra') {
     // una letra que quedó atrás en el camino ya no cuenta
     if (o.tipo !== palabraDe(metas.reto.fecha)[metas.reto.letras]) return;
-    efectos.soltar(0xe0392f, x, y, z, { n: 14, fuerza: 1.5, tam: 0.12, vida: 0.6 });
+    efectos.soltar(0xe0392f, x, y, z, { n: 14, fuerza: 1.5, tam: 0.12, vida: 0.6, luz: true });
     if (recogerLetra(metas)) return premiar('¡Reto del día completado!');
     guardar(); sonidos.mision();
     return aviso(`Letra ${o.tipo}: ${metas.reto.letras} de ${palabraDe(metas.reto.fecha).length}`, 2);
@@ -1600,7 +1636,6 @@ function paso(dt) {
   if (nivel !== j.nivel) {
     j.nivel = nivel;
     anunciar(NIVELES[nivel - 1], 'lugar');
-    if (!infinito && BURLAS[nivel]) aviso(BURLAS[nivel], 3.5); // un logro recién ganado se escribe encima
     if (!infinito) for (const [id, desde] of LLEGADAS) if (nivel >= desde) ganarLogro(id);
     for (const perro of perros) if (!infinito && perro.desdeNivel === nivel) {
       aviso(`¡Rescataste a ${perro.nombre}!`);
@@ -1645,12 +1680,17 @@ function paso(dt) {
   j.rebote = Math.max(0, j.rebote - dt);
   let inmune = p.verity > 0 || j.gracia > 0;
 
+  // cortes de carril: nunca en las pistas, volando, intocable ni recién tropezado
+  const corte = buscarCorte(objetos, { recorrido: j.recorrido, velocidad, carril: j.carril, nivel: infinito ? NIVELES.length : j.nivel,
+    ultimo: j.ultimoCorte, puede: j.pista >= PISTAS.length && !inmune && !j.montado && !(j.tropiezo > 0) });
+  if (corte) { j.ultimoCorte = j.recorrido; avisarCorte(corte); }
+
   // mover todo; las rampas van primero porque sostienen a Homer al entrar al vehículo
   let suelo = 0;
   for (const o of objetos) {
     o.antes = o.m.position.z;
-    if (!o.atraida) o.m.position.z = (j.recorrido - o.d) * (o.tipo === 'movil' ? FACTOR_MOVIL : 1);
-    if (o.desde !== undefined) cruzar(o);
+    if (!o.atraida) o.m.position.z = (j.recorrido - o.d) * factorDe(o);
+    if (o.desde !== undefined) (o.corte ? cortar : cruzar)(o, dt);
     if (o.m.userData.ejes) rodar(o);
   }
   for (let vuelta = 0; vuelta < 2; vuelta++) for (const o of objetos) { // primera vuelta, las rampas; luego lo demás
@@ -1701,7 +1741,7 @@ function paso(dt) {
         j.sacude = j.vy < CAIDA_ALTA ? 0.22 : 0.14;
         if (j.vy < CAIDA_ALTA && !j.montado) j.rodar = RODAR; // caída desde lo alto
         sonidos.aterrizar();
-        efectos.soltar(0xfff3b0, homer.position.x, suelo + 0.15, 0.1, { n: 8, fuerza: 1.2, tam: 0.05, vida: 0.3 });
+        efectos.soltar(0xfff3b0, homer.position.x, suelo + 0.15, 0.1, { n: 8, fuerza: 1.2, tam: 0.04, vida: 0.3, luz: true, estira: 0.08 });
       }
       if (j.montado) { // aterriza agachado y la empanada se deshace en migas
         j.montado = false;
@@ -1763,8 +1803,6 @@ function paso(dt) {
     tabla.rotation.y = giro;
   }
   seguir(dt);
-  const pintor = poderDeEstela(p);
-  efectos.estela(pintor ? PODER[pintor].color : null, !ahorro, homer.position.x, homer.position.y + 0.12, avance);
   j.alto = alturaCamara(j.alto, j.y, dt); // sube con Homer para no tapar la pista
   camara.position.y = CAMARA.y + j.alto + (calma ? 0 : sacudida(j.sacude));
   camara.position.x += (homer.position.x * 0.5 - camara.position.x) * Math.min(1, dt * 7);
@@ -1803,9 +1841,10 @@ function paso(dt) {
   }
   j.frase -= dt;
   if (j.frase <= 0) {
-    const mostrar = $('bana').hidden && j.pista === PISTAS.length;
-    if (mostrar && hablar('Bana', 'azar', { prioridad: 1, globo: true })) { /* habló */ }
-    else { $('bana').hidden = true; j.frase = 6 + Math.random() * 6; }
+    // si no hay un aviso en pantalla, Bana suelta una de sus frases; si lo hay, se quita
+    if ($('bana').hidden && j.pista === PISTAS.length) hablar('Bana', 'azar', { prioridad: 1 });
+    $('bana').hidden = true;
+    j.frase = 6 + Math.random() * 6;
   }
 
   // obstáculos sueltos y cosas que se recogen
@@ -1913,7 +1952,7 @@ function cuadro(real) {
     if (j) tiempo.neon = j.neon;
     clima(tiempo, dt);
     const vivo = j && j.muerto === undefined;
-    efectos.actualizar(dt, homer, vivo ? j.poder : undefined, vivo ? j.velocidad : 0, ahorro || quietud.matches);
+    efectos.actualizar(dt, homer, vivo ? j.poder : undefined, vivo ? j.velocidad : 0, ahorro || quietud.matches, quietud.matches);
   }
   ponerSombra(sombraHomer, homer, true);
   ponerSombra(sombraBana, bana, bana.visible);
@@ -2002,5 +2041,5 @@ cargar().then(calentar).then(() => {
 })
   .catch(e => { console.error(e); $('jugar').textContent = 'No cargaron los modelos'; });
 
-if (location.hostname === 'localhost') window.depurar = { empezar, ganar, pausar, irAlMenu, abrirTienda, abrirMisiones, abrirPerfil, abrirRecords, mover, usarTabla, usarVentaja, revivir, paso, crear, estado: () => j, objetos: () => objetos,
+if (location.hostname === 'localhost') window.depurar = { empezar, ganar, pausar, irAlMenu, abrirTienda, abrirMisiones, abrirPerfil, abrirRecords, mover, usarTabla, usarVentaja, revivir, paso, crear, cortar: forzarCorte, estado: () => j, objetos: () => objetos,
   cuadro: (segundos = 1 / 60) => cuadro(segundos), camara, homer, sombra: sombraHomer, sfx: sfxCargados }; // cuadro: avanza juego y animaciones a mano

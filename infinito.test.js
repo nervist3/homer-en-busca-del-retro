@@ -80,7 +80,7 @@ for (const s of [1, 2, 3, 4]) {
   // sigue habiendo respiro y salen más combinados que en la persecución normal
   let duros = 0;
   for (const n of nombres) { duros = n === 'paseo' ? 0 : duros + DIFICILES.has(n); assert.ok(duros <= DUROS_SEGUIDOS + 1); }
-  const parte = nombres.filter(n => COMBINADOS.includes(n)).length / nombres.length;
+  const parte = nombres.filter(n => COMBINADOS.includes(n)).length / nombres.filter(n => n !== 'oleada').length; // sin contar las oleadas
   assert.ok(parte > 0.35, `combinados: ${Math.round(parte * 100)} %`);
 }
 // fuera del infinito nunca sale el token

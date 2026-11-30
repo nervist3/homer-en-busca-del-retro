@@ -8,7 +8,7 @@ THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('gl_
 mvPosition.y -= ${CURVA} * lejos * lejos;
 gl_Position = projectionMatrix * mvPosition;`);
 
-function lienzo(w, h, dibujar) {
+export function lienzo(w, h, dibujar) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   dibujar(c.getContext('2d'));

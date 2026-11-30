@@ -105,7 +105,7 @@ assert.ok(Math.abs(variarTono(() => 0.5) - 1) < 1e-9 && Math.abs(variarTono(() =
 for (let i = 0; i < 100; i++) { const v = variarTono(); assert.ok(v >= 0.94 && v <= 1.06); }
 const queda = volumenMusica(true) / volumenMusica(false);
 assert.ok(queda >= 0.3 && queda <= 0.35, 'con voz la música queda entre 30 y 35 %');
-assert.equal(Object.keys(SFX).length, 19); // sin el pedo desde la versión 24
+assert.equal(Object.keys(SFX).length, 20); // sin el pedo desde la versión 24; con la corneta desde la 35
 console.log('efectos: todo bien');
 
 // pasos y bucle de la música (versión 13)
@@ -195,17 +195,13 @@ console.log('control: todo bien');
 }
 
 {
-  const { estallidoDe, poderDeEstela, viento } = await import('./logica.js');
+  const { estallidoDe, viento } = await import('./logica.js');
   const { default: assert } = await import('node:assert/strict');
   const normal = estallidoDe(false, false), ahorro = estallidoDe(true, false), calma = estallidoDe(false, true);
-  assert.ok(normal.particulas >= 35 && normal.particulas <= 50 && normal.destello);
+  assert.ok(normal.particulas === 60 && normal.destello);
   assert.ok(normal.pausa >= 0.025 && normal.pausa <= 0.03);
   assert.ok(ahorro.particulas < 25 && !ahorro.destello, 'ahorro: menos partículas y sin destello');
-  assert.ok(!calma.destello && calma.pausa === 0, 'reducir movimiento: sin destello ni pausa');
-  assert.equal(poderDeEstela({}), null);
-  assert.equal(poderDeEstela({ monster: 0, iman: 0 }), null, 'un poder gastado no pinta');
-  assert.equal(poderDeEstela({ empanada: 3 }), 'empanada', 'volando');
-  assert.equal(poderDeEstela({ iman: 2, verity: 1 }), 'verity');
+  assert.ok(!calma.destello && calma.pausa === 0 && calma.calma && !normal.calma, 'reducir movimiento: sin destello ni pausa, y suave');
   assert.deepEqual([viento(0), viento(14), viento(19), viento(24), viento(36)], [0, 0, 0.5, 1, 1]);
   console.log('estallidos y velocidad: todo bien');
 }

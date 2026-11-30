@@ -1,6 +1,6 @@
 // Bana: qué carril elige mirando por delante y las poses que se suman a su animación. Solo números, sin gráficos.
 // Las poses se leen de espaldas, a 26 m y en un celular: todo va exagerado. Comprobar con modelos/pose_bana.py.
-import { FACTOR_MOVIL } from './tramos.js';
+import { factorDe, choque } from './marcha.js';
 
 const BLOQUEAN = ['bloque', 'largo', 'movil']; // lo que Bana no puede atravesar (lo demás lo salta)
 const BUSETA = 2.6;      // largo de una buseta suelta ('bloque' no trae largo)
@@ -24,7 +24,7 @@ export function peligros(objetos, recorrido, zBana, vista, peligro) {
   peligro[0] = peligro[1] = peligro[2] = Infinity;
   for (const o of objetos) {
     if (o.fuera || o.clase !== 'obstaculo' || !BLOQUEAN.includes(o.tipo)) continue;
-    const f = o.tipo === 'movil' ? FACTOR_MOVIL : 1;
+    const f = factorDe(o);
     const frente = (recorrido - o.d) * f + 0.8;             // la trompa, del lado de Homer
     const cola = frente - (o.largo || BUSETA) - 1.6;
     if (cola > zBana + CUERPO) continue;                     // ya le pasó
@@ -91,9 +91,13 @@ export function tiroDe(t, s) {
 // haya otro obstáculo en ese carril a menos de `margen` metros. Si algún tiro no cabe, no tira nada
 export const PAR = 0.5, DIAGONAL = 0.8;     // azar por debajo de PAR: uno; de DIAGONAL: par; si no, diagonal
 export const PASO_DIAGONAL = 9, MARGEN_TIRO = 12;
-// el libre() que usa juego.js: ningún obstáculo (ni uno que se está pasando a ese carril) cerca de d
-export const libreEn = (objetos, carril, d, margen) => !objetos.some(o => o.clase === 'obstaculo' && !o.fuera
-  && (o.carril === carril || o.desde === carril) && d > o.d - margen && d < o.d + (o.largo || 0) + margen);
+// el libre() que usa juego.js: ningún obstáculo (ni uno que se está pasando a ese carril) cerca de d y, con el
+// recorrido de ahora, ningún vehículo en marcha que vaya a atravesar lo que caiga ahí (marcha.js)
+export function libreEn(objetos, carril, d, margen, recorrido) {
+  const nuevo = recorrido === undefined ? null : { clase: 'obstaculo', tipo: 'bajo', carril, d, largo: 0, nace: recorrido };
+  return !objetos.some(o => o.clase === 'obstaculo' && !o.fuera && (((o.carril === carril || o.desde === carril)
+    && d > o.d - margen && d < o.d + (o.largo || 0) + margen) || (nuevo !== null && choque(o, nuevo))));
+}
 export function tanda(d, libre, azar = Math.random) {
   const x = azar(), carril = Math.floor(azar() * 3) - 1, lado = azar() < 0.5 ? 1 : -1;
   const tiros = x < PAR ? [{ carril, d }]

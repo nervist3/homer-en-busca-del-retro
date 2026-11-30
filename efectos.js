@@ -1,12 +1,86 @@
-// Nubes y chispas, destellos de chapa, estallidos de poder, aura de Verity, estelas y líneas de viento
+// Nubes y chispas, destellos de chapa, estallidos de poder, aura de Verity y líneas de viento
 import * as THREE from 'three';
 import { viento } from './logica.js';
+import { lienzo } from './graficos.js';
+import { PASO, NUEVA, nacer, mover, chispaDe, ondaDe, DURA_ONDA } from './particulas.js';
+import { ESCUDO, escudoVisible } from './estela.js';
 
-// burbuja casi transparente de frente y encendida en los bordes (Fresnel).
+// premultiplicado: lo mate (cubre 1) se mezcla normal; la luz (cubre < 1) suma como aditiva pero tapa un poco
+// el fondo, porque sumando sola se pierde contra el cielo de día
+const MEZCLA = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+const LUZ = 0.45;
+
+// reserva fija de manchas difuminadas en una sola pieza; cada una mira a la cámara y se estira según su eje
+function crearNube(escena, mapa, cuantas, { depthTest = true, orden = 0 } = {}) {
+  const datos = new Float32Array(cuantas * PASO);
+  const bufer = new THREE.InstancedInterleavedBuffer(datos, PASO).setUsage(THREE.DynamicDrawUsage);
+  const plano = new THREE.PlaneGeometry(2, 2);
+  const g = new THREE.InstancedBufferGeometry();
+  g.setIndex(plano.index);
+  g.setAttribute('position', plano.attributes.position);
+  g.setAttribute('uv', plano.attributes.uv);
+  ['sitio', 'tinte', 'eje'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(bufer, 4, i * 4)));
+  g.instanceCount = cuantas;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    ...MEZCLA, depthTest,
+    uniforms: { mapa: { value: mapa } },
+    // project_vertex lleva el parche de graficos.js: el centro se curva con el mundo
+    vertexShader: /* glsl */`
+attribute vec4 sitio, tinte, eje;
+varying vec2 vUv;
+varying vec4 vTinte;
+varying float vCubre;
+void main() {
+  vec3 transformed = sitio.xyz;
+  #include <project_vertex>
+  vec2 d = (modelViewMatrix * vec4(eje.xyz, 0.0)).xy;
+  float largo = length(d);
+  vec2 a = largo > 0.0001 ? d / largo : vec2(1.0, 0.0);
+  mvPosition.xy += a * position.x * (sitio.w + largo) + vec2(-a.y, a.x) * position.y * sitio.w;
+  gl_Position = projectionMatrix * mvPosition;
+  vUv = uv;
+  vTinte = tinte;
+  vCubre = eje.w;
+}`,
+    fragmentShader: /* glsl */`
+uniform sampler2D mapa;
+varying vec2 vUv;
+varying vec4 vTinte;
+varying float vCubre;
+void main() {
+  float forma = texture2D(mapa, vUv).a;
+  // la luz tiene el centro casi blanco
+  gl_FragColor = vec4(mix(vTinte.rgb, vec3(1.0), (1.0 - vCubre) * smoothstep(0.7, 1.0, forma)), 1.0);
+  #include <colorspace_fragment>
+  float a = forma * vTinte.a;
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * vCubre);
+}`,
+  }));
+  m.frustumCulled = false;
+  m.visible = false;
+  m.renderOrder = orden;
+  escena.add(m);
+  let turno = 0;
+  return {
+    m,
+    poner(p) {
+      nacer(datos, turno = (turno + 1) % cuantas, p);
+      bufer.needsUpdate = m.visible = true;
+    },
+    mover(dt) {
+      if (!m.visible) return;
+      m.visible = mover(datos, dt) > 0;
+      bufer.needsUpdate = true;
+    },
+    limpiar() { datos.fill(0); bufer.needsUpdate = true; m.visible = false; },
+  };
+}
+
+// escudo: nada en el centro y luz solo en la silueta (Fresnel; las cuentas, en estela.js).
 // project_vertex lleva el parche de graficos.js: así se curva con el mundo
 function burbuja(color) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false,
+    ...MEZCLA,
     uniforms: { color: { value: new THREE.Color(color) } },
     vertexShader: /* glsl */`
 varying vec3 vCara, vVista;
@@ -20,104 +94,122 @@ void main() {
 uniform vec3 color;
 varying vec3 vCara, vVista;
 void main() {
-  float borde = pow(1.0 - abs(dot(normalize(vCara), normalize(vVista))), 2.2);
-  gl_FragColor = vec4(mix(color, vec3(1.0), borde * 0.35), 0.08 + 0.82 * borde);
+  float borde = 1.0 - abs(dot(normalize(vCara), normalize(vVista)));
+  float a = ${ESCUDO.pico} * smoothstep(${ESCUDO.desde}, ${ESCUDO.hasta}, borde);
+  gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * ${ESCUDO.cubre});
 }`,
   });
 }
 
 export function crearEfectos(escena) {
-  const bola = new THREE.IcosahedronGeometry(1, 0);
-  const particulas = Array.from({ length: 80 }, () => {
-    const m = new THREE.Mesh(bola, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-    m.visible = false;
-    escena.add(m);
-    return { m, v: new THREE.Vector3(), vida: 0, total: 1, tam: 1, crece: 0 };
+  // mancha redonda que se difumina hasta nada
+  const mancha = lienzo(64, 64, c => {
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [r, a] of [[0, 1], [0.2, 0.85], [0.45, 0.45], [0.7, 0.14], [1, 0]]) g.addColorStop(r, `rgba(255,255,255,${a})`);
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
   });
-  let turno = 0;
-  function soltar(color, x, y, z, { n = 1, fuerza = 1, tam = 0.12, vida = 0.5, crece = 0, haciaAtras = 0, sube = 0 } = {}) {
+  const sueltas = crearNube(escena, mancha, 96);
+  const p = {}, color = new THREE.Color(); // de uso pasajero
+  function pintar(hex) {
+    color.set(hex);
+    p.r = color.r; p.g = color.g; p.b = color.b;
+  }
+  // luz: brillo o chispa; sin ella es materia (polvo, migas, vapor). estira: largo según la velocidad
+  function soltar(hex, x, y, z, { n = 1, fuerza = 1, tam = 0.12, vida = 0.5, crece = 0, haciaAtras = 0, sube = 0, luz = false, estira = 0 } = {}) {
     for (let i = 0; i < n; i++) {
-      const p = particulas[turno = (turno + 1) % particulas.length];
-      p.m.material.color.set(color);
-      p.m.position.set(x, y, z);
-      p.v.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(fuerza * 3);
-      p.v.z += haciaAtras;
-      p.v.y += sube;
-      Object.assign(p, { vida, total: vida, tam, crece });
-      p.m.visible = true;
+      Object.assign(p, NUEVA);
+      pintar(hex);
+      p.x = x; p.y = y; p.z = z;
+      p.vx = (Math.random() - 0.5) * fuerza * 3;
+      p.vy = (Math.random() - 0.3) * fuerza * 3 + sube;
+      p.vz = (Math.random() - 0.5) * fuerza * 3 + haciaAtras;
+      p.tam = tam * 1.7; // el borde difuminado se ve más chico que su tamaño
+      p.vida = vida; p.crece = crece; p.estira = estira;
+      p.cubre = luz ? LUZ : 1;
+      p.alfa = luz ? 1 : 0.85;
+      sueltas.poner(p);
     }
   }
 
-  // destello de cada chapa: reserva fija, porque se recogen muchas seguidas
-  const punta = new THREE.Shape();
-  for (let i = 0; i < 8; i++) {
-    const r = i % 2 ? 0.24 : 1, a = i * Math.PI / 4;
-    punta[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r);
-  }
-  const forma = new THREE.ShapeGeometry(punta);
-  const estrellas = Array.from({ length: 6 }, () => {
-    // sin prueba de profundidad: la chapa se recoge dentro del cuerpo de Homer y quedaría tapada
-    const m = new THREE.Mesh(forma, new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, depthTest: false, depthWrite: false }));
-    m.visible = false;
-    m.renderOrder = 1;
-    escena.add(m);
-    return { m, vida: 0 };
-  });
-  const DURA_ESTRELLA = 0.22;
-  let otra = 0;
+  // destello de cada chapa (un brillo y dos rayos en cruz): reserva fija, porque se recogen muchas seguidas.
+  // Sin prueba de profundidad: la chapa se recoge dentro del cuerpo de Homer y quedaría tapada
+  const destellos = crearNube(escena, mancha, 18, { depthTest: false, orden: 1 });
   function estrella(x, y, z) {
-    const e = estrellas[otra = (otra + 1) % estrellas.length];
-    e.vida = DURA_ESTRELLA;
-    e.m.position.set(x, y, z);
-    e.m.rotation.z = Math.random() * Math.PI / 2;
-    e.m.scale.setScalar(0.25);
-    e.m.material.opacity = 0.9;
-    e.m.visible = true;
+    const giro = Math.random() * Math.PI / 2;
+    for (let i = 0; i < 3; i++) {
+      Object.assign(p, NUEVA);
+      pintar(0xfff27a);
+      p.x = x; p.y = y; p.z = z;
+      p.cubre = LUZ; p.alfa = 0.9; p.vida = 0.22; p.crece = 0.8;
+      p.tam = i ? 0.07 : 0.3;
+      if (i) { p.ex = Math.cos(giro + i * Math.PI / 2) * 0.55; p.ey = Math.sin(giro + i * Math.PI / 2) * 0.55; }
+      destellos.poner(p);
+    }
   }
 
   const aura = new THREE.Mesh(new THREE.SphereGeometry(1.15, 24, 16), burbuja(0xffd500));
   aura.visible = false;
   escena.add(aura);
 
-  // estallido al agarrar un poder: partículas en una sola pieza y un aro que se abre, centrados en Homer
-  const PARTICULAS = 42, DURA_ESTALLIDO = 0.5, DURA_ONDA = 0.35;
-  const sobreTodo = { transparent: true, depthTest: false, depthWrite: false };
-  const chispas = new THREE.InstancedMesh(bola, new THREE.MeshBasicMaterial(sobreTodo), PARTICULAS);
-  const saturados = [0x00eaff, 0xff1fd1, 0xfff200, 0xff7a00].map(c => new THREE.Color(c));
-  for (let i = 0; i < PARTICULAS; i++) chispas.setColorAt(i, saturados[i % saturados.length]);
-  const onda = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({ ...sobreTodo, side: THREE.DoubleSide }));
-  for (const m of [chispas, onda]) { m.visible = false; m.renderOrder = 2; m.frustumCulled = false; escena.add(m); }
-  const rumbos = new Float32Array(PARTICULAS * 3);
-  const pieza = new THREE.Matrix4();
-  let edad = 0;
-  function moverEstallido(homer) {
-    const k = Math.min(1, edad / DURA_ESTALLIDO), lejos = 1 - (1 - k) ** 2, tam = 0.17 * (1 - k);
-    for (let i = 0; i < chispas.count; i++) {
-      pieza.makeScale(tam, tam, tam).setPosition(rumbos[i * 3] * lejos, rumbos[i * 3 + 1] * lejos, rumbos[i * 3 + 2] * lejos);
-      chispas.setMatrixAt(i, pieza);
-    }
-    chispas.instanceMatrix.needsUpdate = true;
-    const abre = Math.min(1, edad / DURA_ONDA);
-    onda.scale.setScalar(0.4 + 3 * abre);
-    onda.material.opacity = 0.9 * (1 - abre);
-    chispas.position.set(homer.position.x, homer.position.y + 0.95, homer.position.z);
-    onda.position.copy(chispas.position);
-    chispas.visible = k < 1;
-    onda.visible = abre < 1;
+  // estallido al agarrar un poder: partículas y chispas con gravedad y una onda fina, centradas en Homer
+  const chispas = crearNube(escena, mancha, 60, { orden: 2 });
+  const saturados = [0x00eaff, 0xff1fd1, 0xfff200, 0xff7a00];
+  // anillo con el borde difuminado: la forma de la geometría solo ahorra pintar el centro
+  const onda = new THREE.Mesh(new THREE.RingGeometry(0.68, 1, 48), new THREE.ShaderMaterial({
+    ...MEZCLA, depthTest: false,
+    uniforms: { alfa: { value: 0 } },
+    vertexShader: /* glsl */`
+varying float vRadio;
+void main() {
+  vRadio = length(position.xy);
+  #include <begin_vertex>
+  #include <project_vertex>
+}`,
+    fragmentShader: /* glsl */`
+uniform float alfa;
+varying float vRadio;
+void main() {
+  float x = (vRadio - 0.85) / 0.06;
+  float a = exp(-x * x) * alfa;
+  gl_FragColor = vec4(mix(vec3(0.0, 0.8, 1.0), vec3(1.0, 0.01, 0.65), smoothstep(0.8, 0.9, vRadio)), 1.0);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * 0.45);
+}`,
+  }));
+  onda.visible = false;
+  onda.renderOrder = 2;
+  onda.frustumCulled = false;
+  escena.add(onda);
+  const abre = {};
+  let edad = 0, serena = false;
+  function moverEstallido(homer, dt) {
+    chispas.m.position.set(homer.position.x, homer.position.y + 0.95, homer.position.z);
+    chispas.mover(dt);
+    if (!onda.visible) return;
+    ondaDe(edad += dt, serena, abre);
+    onda.position.copy(chispas.m.position);
+    onda.scale.setScalar(abre.radio / 0.85);
+    onda.material.uniforms.alfa.value = abre.alfa;
+    onda.visible = edad < DURA_ONDA;
   }
-  function estallido(homer, cuantas) {
-    chispas.count = Math.min(PARTICULAS, cuantas);
-    for (let i = 0; i < chispas.count; i++) {
-      const a = (i + Math.random()) / chispas.count * Math.PI * 2, r = 1.3 + Math.random() * 1.7;
-      rumbos[i * 3] = Math.cos(a) * r;
-      rumbos[i * 3 + 1] = Math.sin(a) * r;
-      rumbos[i * 3 + 2] = (Math.random() - 0.5) * 1.5;
+  // e: lo que dice estallidoDe (logica.js)
+  function estallido(homer, e) {
+    chispas.limpiar();
+    for (let i = 0; i < e.particulas; i++) {
+      Object.assign(p, NUEVA);
+      pintar(saturados[i % saturados.length]);
+      p.cubre = LUZ;
+      chispas.poner(chispaDe(i, e.particulas, e.calma, p));
     }
     edad = 0;
-    moverEstallido(homer); // ya colocado: la micro pausa dibuja este cuadro
+    serena = e.calma;
+    onda.visible = true;
+    moverEstallido(homer, 0); // ya colocado: la micro pausa dibuja este cuadro
   }
 
+  const pieza = new THREE.Matrix4();
   // líneas de viento por los costados, en una sola pieza
   const RAYAS = 18;
   const rayaLuz = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
@@ -137,92 +229,25 @@ export function crearEfectos(escena) {
   lineas.visible = false;
   escena.add(lineas);
 
-  // cintas que quedan detrás de Homer: una blanca de viento, o dos de colores con un poder
-  const TRAMOS_ESTELA = 16;
-  const pintura = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const cintas = [0, 1].map(() => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAMOS_ESTELA * 6), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAMOS_ESTELA * 8), 4));
-    g.setIndex(Array.from({ length: TRAMOS_ESTELA - 1 }, (_, i) => [0, 1, 2, 1, 3, 2].map(k => i * 2 + k)).flat());
-    const m = new THREE.Mesh(g, pintura);
-    m.frustumCulled = false;
-    m.visible = false;
-    escena.add(m);
-    // puntos fijos que se reciclan: nada nuevo en cada cuadro
-    return { m, puntos: Array.from({ length: TRAMOS_ESTELA }, () => new THREE.Vector3()), n: 0 };
-  });
-  const punta0 = new THREE.Color(), punta1 = new THREE.Color(), tinta = new THREE.Color();
-  const BLANCO = 0xffffff, CIAN = 0x22e6ff, MAGENTA = 0xff2bd6;
-  // el color va en degradado de punta0 (junto a Homer) a punta1 (la cola)
-  function trazar(c, x, y, avance, ancho, alfa) {
-    for (const p of c.puntos) p.z += avance;
-    c.puntos.unshift(c.puntos.pop().set(x, y, 0.15));
-    c.n = Math.min(TRAMOS_ESTELA, c.n + 1);
-    c.m.visible = c.n > 1;
-    const pos = c.m.geometry.attributes.position, col = c.m.geometry.attributes.color;
-    for (let i = 0; i < TRAMOS_ESTELA; i++) {
-      const p = c.puntos[Math.min(i, c.n - 1)];
-      const resto = 1 - i / (TRAMOS_ESTELA - 1);
-      tinta.lerpColors(punta1, punta0, resto);
-      pos.setXYZ(i * 2, p.x - ancho * resto, p.y, p.z);
-      pos.setXYZ(i * 2 + 1, p.x + ancho * resto, p.y, p.z);
-      col.setXYZW(i * 2, tinta.r, tinta.g, tinta.b, resto * alfa);
-      col.setXYZW(i * 2 + 1, tinta.r, tinta.g, tinta.b, resto * alfa);
-    }
-    pos.needsUpdate = col.needsUpdate = true;
-  }
-  function apagar(c) { c.n = 0; c.m.visible = false; }
-  // color null: viento blanco. doble: se permite la segunda cinta. avance: lo que se movió el mundo en este cuadro
-  function estela(color, doble, x, y, avance) {
-    const viva = color !== null, dos = viva && doble;
-    punta0.set(viva ? color : BLANCO);
-    punta1.set(viva ? MAGENTA : BLANCO);
-    trazar(cintas[0], dos ? x - 0.3 : x, y, avance, dos ? 0.22 : viva ? 0.42 : 0.28, viva ? 0.75 : 0.22);
-    if (!dos) return apagar(cintas[1]);
-    punta0.set(CIAN);
-    punta1.set(color);
-    trazar(cintas[1], x + 0.3, y, avance, 0.22, 0.75);
-  }
-  const sinEstela = () => cintas.forEach(apagar);
-
   let reloj = 0, cayendo = 0;
   const COLA_CAIDA = 0.25; // una bajada de golpe dura un suspiro: las líneas se quedan un momento
   return {
-    estela,
-    sinEstela,
     estallido,
     // al cargar se muestran un momento para que suban a la GPU antes de la carrera
-    ensayo(si) { for (const m of [chispas, onda, lineas, ...cintas.map(c => c.m)]) m.visible = si; },
+    ensayo(si) { for (const m of [sueltas.m, destellos.m, chispas.m, onda, lineas, aura]) m.visible = si; },
     soltar,
     estrella,
     caida() { cayendo = COLA_CAIDA; },
-    limpiar() { cayendo = 0; for (const e of estrellas) { e.vida = 0; e.m.visible = false; } sinEstela(); chispas.visible = onda.visible = false; for (const p of particulas) { p.vida = 0; p.m.visible = false; } aura.visible = lineas.visible = false; },
+    limpiar() { cayendo = 0; for (const n of [sueltas, destellos, chispas]) n.limpiar(); onda.visible = aura.visible = lineas.visible = false; },
     // poder: segundos que quedan de cada uno. sinLineas: modo ahorro o «reducir movimiento»
-    actualizar(dt, homer, poder = {}, velocidad = 0, sinLineas = false) {
+    actualizar(dt, homer, poder = {}, velocidad = 0, sinLineas = false, calma = false) {
       reloj += dt;
-      if (chispas.visible || onda.visible) { edad += dt; moverEstallido(homer); }
-      for (const p of particulas) {
-        if (p.vida <= 0) continue;
-        p.vida -= dt;
-        p.m.position.addScaledVector(p.v, dt);
-        const resto = Math.max(0, p.vida / p.total);
-        p.m.scale.setScalar(p.tam * (1 + p.crece * (1 - resto)));
-        p.m.material.opacity = resto;
-        p.m.visible = p.vida > 0;
-      }
-      for (const e of estrellas) {
-        if (e.vida <= 0) continue;
-        e.vida -= dt;
-        const resto = Math.max(0, e.vida / DURA_ESTRELLA);
-        e.m.scale.setScalar(0.25 + 0.45 * (1 - resto));
-        e.m.material.opacity = 0.9 * resto;
-        e.m.visible = e.vida > 0;
-      }
-      // parpadea en los últimos 3 segundos para avisar que se acaba
-      aura.visible = poder.verity > 0 && (poder.verity > 3 || Math.sin(reloj * 18) > 0);
+      moverEstallido(homer, dt);
+      sueltas.mover(dt);
+      destellos.mover(dt);
+      aura.visible = escudoVisible(poder.verity ?? 0, reloj, calma);
       aura.position.set(homer.position.x, homer.position.y + 0.95, homer.position.z);
-      aura.scale.setScalar(1 + Math.sin(reloj * 8) * 0.06);
+      aura.scale.setScalar(calma ? 1 : 1 + Math.sin(reloj * 8) * 0.06);
       cayendo = Math.max(0, cayendo - dt);
       const monster = poder.monster > 0;
       rayaLuz.color.set(monster ? 0xb6ff8a : 0xffffff);

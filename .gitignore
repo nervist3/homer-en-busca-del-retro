@@ -21,6 +21,7 @@ audio/musica/*vbr.mp3
 !modelos/reducir.mjs
 !modelos/rehornear.py
 !modelos/pose_empanada.py
+!modelos/repesar.py
 !modelos/props/
 !modelos/props/*.glb
 !modelos/cerca/

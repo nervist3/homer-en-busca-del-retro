@@ -65,6 +65,7 @@ export const sonidos = {
   paso: () => efecto(`paso${1 + (pie ^= 1)}`, variarTono()), // alterna los dos pies
   chapa: (racha = 0) => efecto('chapa_pickup', tonoChapa(racha)),
   poder: () => efecto('powerup_pickup'),
+  corneta: () => efecto('car_horn'), // un vehículo se te atraviesa
   avisoCafetera: () => efecto('cafetera_warning'),
   golpeCafetera: () => efecto('cafetera_impact'),
   tropiezo: () => efecto('stumble'),

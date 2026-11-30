@@ -1,13 +1,14 @@
 // El recorrido: tramos pensados (vehículos largos, rampas, techos, chapas que guían). Sin gráficos.
-import { fila, METROS_POR_NIVEL, NIVELES } from './logica.js';
+import { fila, METROS_POR_NIVEL, NIVELES, ALTURA_SALTO } from './logica.js';
 import { COMBINADOS, combinadosDe, ALTO_TOKEN } from './infinito.js';
+import { FACTOR_MOVIL, factorDe, ponerEnMarcha, choque, hasta } from './marcha.js';
+export { FACTOR_MOVIL }; // los que vienen en contra se acercan más rápido (marcha.js)
 
 export const TECHO = 2.2;   // alto de los vehículos largos
 export const TECHO_CAVA = 3.0; // el camión cava, más alto: se sube por una rampa más empinada o brincando desde un techo
 export const techoDe = o => o.alto ?? TECHO; // rampas y vehículos largos sin `alto` son de TECHO
 export const CARRO = 2.8;   // largo del carro bajo, que se salta (logica.js: ALTO_CARRO)
 export const RAMPA = 6;     // largo de una rampa
-export const FACTOR_MOVIL = 1.5; // los que vienen en contra se acercan más rápido
 
 // Contacto con una rampa o un vehículo largo. `frente` es cuánto ha pasado su parte delantera
 // por donde está Homer (negativo: aún no llega). Devuelve null, { apoyo } , 'frente' o 'lado'.
@@ -19,7 +20,8 @@ export function contacto(o, frente, frenteAntes, y) {
     // se compara con la altura de un instante antes: así aguanta aunque se avance rápido
     const altura = f => techoDe(o) * Math.min(1, Math.max(0, f / o.largo));
     if (y >= altura(frenteAntes) - 0.6) return { apoyo: altura(frente) };
-  } else if (y >= techoDe(o) - 0.4) return { apoyo: techoDe(o) };
+    // por encima de lo que da un salto desde el piso: sin rampa no se sube a ningún techo
+  } else if (y >= Math.max(techoDe(o) - 0.4, ALTURA_SALTO + 0.05)) return { apoyo: techoDe(o) };
   return frenteAntes < -0.5 ? 'frente' : 'lado';
 }
 
@@ -59,10 +61,37 @@ const cafeteras = (azar) => ({
   objetos: [4, 28].flatMap(d => barrera('bajo', d).map(o => ({ ...o, cafetera: true }))),
 });
 
+// Oleada: filas de vehículos altos en marcha. Cada fila tapa el carril que dejaba libre la anterior (hay que
+// cambiarse) y a veces también el tercero. Los valores van por escenario
+export const FILAS_OLEADA = [3, 3, 3, 3];
+export const SEPARA_FILAS = [36, 42, 48, 52]; // metros entre filas: a 36 m/s son 0,9 s como poco
+export const DOBLE = [0.5, 0.7, 0.85, 0.95];  // probabilidad de que la fila deje un solo carril
+const COLA_OLEADA = 22; // metros tras la última fila, para que lo quieto que sigue no quede atravesado
+const MODELOS_EN_MARCHA = 4; // índices de SUELTOS (piezas.js) que andan: todos menos el carrito
+const oleada = (nivel, azar, [a]) => {
+  const i = Math.min(FILAS_OLEADA.length, nivel) - 1, vehiculos = [], chapas = [];
+  const enMarcha = (carril, d) => ({ ...obstaculo('bloque', carril, d), f: FACTOR_MOVIL, modelo: Math.floor(azar() * MODELOS_EN_MARCHA) });
+  let libre = a;
+  for (let k = 0; k < FILAS_OLEADA[i]; k++) {
+    const d = 8 + k * SEPARA_FILAS[i], tapado = libre;
+    libre = tapado ? 0 : azar() < 0.5 ? -1 : 1; // siempre el vecino
+    vehiculos.push(enMarcha(tapado, d));
+    if (azar() < DOBLE[i]) vehiculos.push(enMarcha(-tapado - libre, d));
+    chapas.push(...linea(libre, d - 6, 4));
+  }
+  return { largo: 8 + (FILAS_OLEADA[i] - 1) * SEPARA_FILAS[i] + COLA_OLEADA,
+    objetos: [...vehiculos, ...chapas.filter(x => !vehiculos.some(v => choque(v, x)))] };
+};
+
 const TRAMOS = {
+  oleada,
   filas(nivel, azar) {
-    const objetos = [];
-    for (const d of [0, 16]) for (const { carril, tipo } of fila(nivel, azar)) {
+    const objetos = [], [primera, segunda] = [fila(nivel, azar), fila(nivel, azar)];
+    // a más de 28 m/s no da tiempo de cruzar dos carriles en 16 m: si la primera solo deja pasar por un lado y la
+    // segunda por el otro, la buseta del medio de la segunda pasa a ser algo que se salta
+    const pasan = f => [-1, 0, 1].filter(c => !f.some(o => o.carril === c && o.tipo === 'bloque'));
+    if (!pasan(segunda).some(c => pasan(primera).some(a => Math.abs(a - c) <= 1))) segunda.find(o => o.carril === 0).tipo = 'bajo';
+    for (const [d, f] of [[0, primera], [16, segunda]]) for (const { carril, tipo } of f) {
       objetos.push(obstaculo(tipo, carril, d));
       if (tipo === 'bajo' && azar() < 0.6) objetos.push(...arco(carril, d));
     }
@@ -221,6 +250,19 @@ const mezclar = (azar) => {
   for (let i = 2; i > 0; i--) { const k = Math.floor(azar() * (i + 1)); [c[i], c[k]] = [c[k], c[i]]; }
   return c;
 };
+// Nada del tramo nuevo (que empieza en el metro `inicio`) puede quedar atravesado por lo que aún viene en marcha
+// de los anteriores: se corre el tramo entero lo justo y se quitan las chapas que estorben
+function separar(t, c) {
+  const inicio = c.siguiente, antes = (c.moviles ?? []).filter(m => hasta(m) > inicio - 100);
+  const pisa = (o, s) => antes.some(m => choque(m, { ...o, d: inicio + s + o.d }));
+  let s = 0;
+  while (t.objetos.some(o => o.clase !== 'chapa' && pisa(o, s))) s++;
+  t.objetos = t.objetos.filter(o => o.clase !== 'chapa' || !pisa(o, s));
+  for (const o of t.objetos) o.d += s;
+  t.largo += s;
+  c.moviles = [...antes, ...t.objetos.filter(o => factorDe(o) !== 1).map(o => ({ ...o, d: inicio + o.d }))];
+}
+
 // `reservado`: carril que debe quedar vacío porque por ahí aún viene un vehículo del tramo anterior
 export function tramo(nivel, azar = Math.random, reservado, nombre, dificultad = nivel) {
   const opciones = disponibles(dificultad);
@@ -257,7 +299,9 @@ export function siguienteTramo(c, azar = Math.random) {
   const dificultad = nivel - 1 + Math.min(2, Math.floor(c.tramos / 7));
   const token = infinito && !zona && c.tramos > 0 && c.duros < DUROS_SEGUIDOS && c.reservado === undefined && c.siguiente >= c.token;
   const combinados = infinito && COMBINADOS.filter(n => n !== c.ultimo);
+  // tramo por medio, una oleada de tráfico
   const obligado = c.tramos === 0 ? 'filas' : c.duros >= DUROS_SEGUIDOS ? 'paseo' : token ? 'brincoDeTecho'
+    : !zona && c.ultimo !== 'oleada' ? 'oleada'
     : infinito && azar() < combinadosDe(c.siguiente - c.infinito) ? combinados[Math.floor(azar() * combinados.length)] : undefined;
   let t = zona ? cafeteras(azar) : undefined;
   for (let intento = 0; intento < 3 && (!t || (!zona && !obligado && t.nombre === c.ultimo)); intento++)
@@ -270,6 +314,8 @@ export function siguienteTramo(c, azar = Math.random) {
     t.objetos.push({ clase: 'token', tipo: 'token', ...t.token });
     c.token = Infinity;
   }
+  ponerEnMarcha(t, c, azar, c.proporcion); // c.proporcion: solo en las pruebas
+  if (c.siguiente !== undefined) separar(t, c);
   c.ultimo = t.nombre;
   c.reservado = t.reservado;
   c.duros = t.nombre === 'paseo' ? 0 : c.duros + (zona || DIFICILES.has(t.nombre));
@@ -281,7 +327,7 @@ export const RADIO_REVIVIR = 30;
 // vehículo (sin ella el carril quedaría cerrado) y ninguna Malta se queda flotando sin techo
 export function aLimpiar(objetos, recorrido) {
   const cerca = o => {
-    const falta = (o.d - recorrido) * (o.tipo === 'movil' ? FACTOR_MOVIL : 1);
+    const falta = (o.d - recorrido) * factorDe(o);
     return falta <= RADIO_REVIVIR && falta + (o.largo || 0) >= -RADIO_REVIVIR;
   };
   const fuera = new Set(objetos.filter(o => (o.clase === 'obstaculo' || o.clase === 'malta') && cerca(o)));

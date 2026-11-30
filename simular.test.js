@@ -6,6 +6,8 @@ import { velocidadDe, velocidadReal, nivelDe, NIVELES, METROS_POR_NIVEL as N, TO
 import { tanda, esperaTiro, libreEn } from './bana.js';
 import { VEL_MAX, velocidadInfinito, proximoToken } from './infinito.js';
 import { CRUCE_BUS } from './ruedas.js';
+import { ponerEnMarcha, censo, MARCHA, ACERCA, reaccion, REACCION_VISTA } from './marcha.js';
+import { buscarCorte, permite, iniciar, candidato, ventana as ventanaCorte } from './cortes.js';
 
 const fijo = semilla => () => (semilla = (semilla * 48271) % 2147483647) / 2147483647;
 const ob = (tipo, carril, d, largo = 0) => ({ clase: 'obstaculo', tipo, carril, d, largo });
@@ -21,12 +23,13 @@ assert.ok(pasable([ob('bloque', 0, 30), ob('bloque', 1, 30)], { velocidad: const
 const vaiven = [ob('bloque', 0, 30), ob('bloque', 1, 30), ob('bloque', -1, 34), ob('bloque', 0, 34)];
 assert.ok(!pasable(vaiven, { velocidad: constante(20) }).paso && pasable(vaiven, { velocidad: constante(20), reaccion: 0.05 }).paso, 'cuenta la reacción');
 
-// un recorrido como el de juego.js: tramo tras tramo con su hueco
-function armar(nombres, nivel, v, azar) {
-  const objetos = [];
+// un recorrido como el de juego.js: tramo tras tramo con su hueco; con `marcha`, esa parte del tráfico en marcha
+function armar(nombres, nivel, v, azar, marcha) {
+  const objetos = [], estado = {};
   let d = 30, reservado;
   for (const n of nombres) {
     const t = tramo(nivel, azar, reservado, n, 9);
+    if (marcha) ponerEnMarcha(t, estado, azar, marcha);
     reservado = t.reservado;
     for (const o of t.objetos) objetos.push({ ...o, d: d + o.d });
     d += t.largo + huecoDe(nivel, v);
@@ -68,9 +71,22 @@ console.log(`pares de tramos: todo bien (${pares.length - 1} pares a ${TOPE} y $
 
 // carreras enteras como en juego.js: velocidad real, tramos de siguienteTramo y, desde la persecución final,
 // lo que tira Bana (uno, par o diagonal). Cada tanda se ve venir: aparece 44 m antes de caer
-function carrera(semilla, turbo = 1, desde = 0, hasta = FINAL + 1500) {
+// además, los cortes de carril como en juego.js, contra un Homer que cambia de carril al azar. paso() devuelve
+// true mientras hay uno en marcha (Bana espera)
+function cortador(semilla, nivelEn) {
+  const azar = fijo(semilla), cortes = [];
+  let carril = 0, cambia = 0, ultimo = -Infinity;
+  const paso = (rec, lista, velocidad) => {
+    if (rec >= cambia) { carril = Math.max(-1, Math.min(1, carril + (azar() < 0.5 ? -1 : 1))); cambia = rec + velocidad * (0.5 + 2 * azar()); }
+    const o = buscarCorte(lista, { recorrido: rec, velocidad, carril, nivel: nivelEn(rec), ultimo, puede: true }, azar);
+    if (o) { o.rLuz = ultimo = rec; cortes.push(o); }
+    return rec - ultimo < velocidad * 0.85;
+  };
+  return { paso, cortes };
+}
+function recorrido(semilla, turbo = 1, desde = 0, hasta = FINAL + 1500, proporcion = MARCHA) {
   const azar = fijo(semilla), objetos = [];
-  const c = { nivel: 1, tramos: 0, ultimo: '', reservado: undefined, duros: 0, siguiente: desde + CALMA, malta: MALTA_DESDE };
+  const c = { nivel: 1, tramos: 0, ultimo: '', reservado: undefined, duros: 0, siguiente: desde + CALMA, malta: MALTA_DESDE, proporcion };
   while (c.siguiente < hasta + 100) {
     const visto = Math.max(0, c.siguiente - 95), v = velocidadReal(visto, turbo); // preparar() lo arma 95 m antes
     c.nivel = Math.min(NIVELES.length, nivelDe(visto));
@@ -79,15 +95,20 @@ function carrera(semilla, turbo = 1, desde = 0, hasta = FINAL + 1500) {
     c.tramos++;
     c.siguiente = inicio + t.largo + huecoDe(c.nivel, v);
   }
+  return objetos;
+}
+function carrera(semilla, turbo = 1, desde = 0, hasta = FINAL + 1500, proporcion = MARCHA, dt, cortes) {
+  const azar = fijo(semilla + 1), objetos = recorrido(semilla, turbo, desde, hasta, proporcion);
   let tiro = 1.5, tandas = 0;
   const tiros = (rec, lista, meter) => {
-    if (rec < FINAL || (tiro -= 1 / 60) > 0) return;
-    const t = tanda(rec + 44, (carril, d, margen) => libreEn(lista, carril, d, margen), azar);
+    if (cortes?.paso(rec, lista, velocidadReal(rec, turbo))) return;
+    if (rec < FINAL || (tiro -= dt ?? 1 / 60) > 0) return;
+    const t = tanda(rec + 44, (carril, d, margen) => libreEn(lista, carril, d, margen, rec), azar);
     for (const x of t) meter({ clase: 'obstaculo', tipo: 'bajo', largo: 0, ...x });
     if (t.length) { tiro = esperaTiro(t.length, azar); tandas += t.length > 1; }
   };
-  const r = pasable(objetos, { velocidad: m => velocidadReal(m, turbo), desde, hasta, tiros });
-  return { ...r, tandas };
+  const r = pasable(objetos, { velocidad: m => velocidadReal(m, turbo), desde, hasta, tiros, dt });
+  return { ...r, tandas, censo: censo(objetos) };
 }
 for (const s of [1, 2, 3]) {
   const r = carrera(s * 7919);
@@ -112,10 +133,10 @@ assert.ok(-CRUCE_BUS[1] / VEL_MAX >= 2 * REACCION, 'el bus ya está en su carril
 assert.ok(!pasable(armar(pares, 4, 46, fijo(11)), { velocidad: constante(46) }).paso, 'a 46 m/s ya no siempre hay camino');
 // carreras infinitas como en juego.js: escenarios en bucle con la dificultad del último, más combinados, el token
 // (brincoDeTecho) cada 2.500-3.000 m y Bana tirando todo el rato; con las huidas al máximo y con la Monster
-function carreraInfinita(semilla, km, huidas, turbo) {
+function carreraInfinita(semilla, km, huidas, turbo, proporcion = MARCHA, dt, cortes) {
   const azar = fijo(semilla), objetos = [], inicio = FINAL + 700, hasta = inicio + km * 1000;
   const velocidad = m => velocidadInfinito(m - inicio, huidas, turbo);
-  const c = { nivel: NIVELES.length, tramos: 1, ultimo: '', reservado: undefined, duros: 0, siguiente: inicio + 40, malta: inicio + 500, infinito: inicio, token: proximoToken(inicio, azar) };
+  const c = { nivel: NIVELES.length, tramos: 1, ultimo: '', reservado: undefined, duros: 0, siguiente: inicio + 40, malta: inicio + 500, infinito: inicio, token: proximoToken(inicio, azar), proporcion };
   let brincos = 0;
   while (c.siguiente < hasta + 100) {
     const t = siguienteTramo(c, azar);
@@ -126,12 +147,13 @@ function carreraInfinita(semilla, km, huidas, turbo) {
   }
   let tiro = 2.5;
   const tiros = (rec, lista, meter) => {
-    if ((tiro -= 1 / 60) > 0) return;
-    const t = tanda(rec + 44, (carril, d, margen) => libreEn(lista, carril, d, margen), azar);
+    if (cortes?.paso(rec, lista, velocidad(rec))) return;
+    if ((tiro -= cortes ? dt : 1 / 60) > 0) return;
+    const t = tanda(rec + 44, (carril, d, margen) => libreEn(lista, carril, d, margen, rec), azar);
     for (const x of t) meter({ clase: 'obstaculo', tipo: 'bajo', largo: 0, ...x });
     if (t.length) tiro = esperaTiro(t.length, azar);
   };
-  return { ...pasable(objetos, { velocidad, desde: inicio, hasta, tiros }), brincos };
+  return { ...pasable(objetos, { velocidad, desde: inicio, hasta, tiros, dt }), brincos, censo: censo(objetos) };
 }
 for (const [s, huidas, turbo] of [[6, 0, 1], [7, 3, 1], [8, 0, 1.5]]) {
   const r = carreraInfinita(s * 15485863, 6, huidas, turbo);
@@ -139,6 +161,134 @@ for (const [s, huidas, turbo] of [[6, 0, 1], [7, 3, 1], [8, 0, 1.5]]) {
   assert.ok(r.brincos >= 2, 'con sus tokens');
 }
 console.log(`modo infinito: todo bien (tope ${VEL_MAX} m/s, a 60, 30 y 20 cuadros por segundo)`);
+
+// Tráfico en marcha. Las carreras y el infinito de arriba ya llevan oleadas y la proporción MARCHA. ¿Sigue habiendo camino? Un vehículo en marcha llega a Homer en el mismo
+// metro que quieto, así que el simulador (que ve todo de antemano) solo prueba el camino; el tiempo para verlo
+// venir lo declara marcha.js: VISIBLE metros / (velocidad × factor), nunca menos de REACCION_VISTA
+for (const f of Object.values(ACERCA)) assert.ok(reaccion(f, VEL_MAX) >= REACCION_VISTA);
+const enMarcha = n => `${Math.round(100 * n.sinTechoEnMarcha / n.sinTecho)} % de ${n.sinTecho} sin techo`;
+const censo1 = carrera(7919).censo;
+assert.ok(censo1.sinTechoEnMarcha / censo1.sinTecho > 0.8, 'casi todo lo suelto se mueve');
+for (const [v, semilla] of [[TOPE, 21], [TOPE_TURBO, 22]]) {
+  const objetos = armar(pares, 4, v, fijo(semilla), 0.7), r = pasable(objetos, { velocidad: constante(v) });
+  assert.ok(r.paso, `pares con 0,7 en marcha a ${v} m/s: cerrado en ${r.en} m`);
+}
+for (const [fps, semilla] of [[30, 23], [20, 24]]) {
+  const r = pasable(armar(pares, 4, VEL_MAX, fijo(semilla), 0.7), { velocidad: constante(VEL_MAX), dt: 1 / fps });
+  assert.ok(r.paso, `pares con 0,7 en marcha a ${VEL_MAX} m/s y ${fps} cuadros por segundo: cerrado en ${r.en} m`);
+}
+const al70 = [];
+for (const s of [1, 2, 3]) {
+  const r = carrera(s * 7919, 1, 0, FINAL + 1500, 0.7);
+  assert.ok(r.paso, `carrera ${s} con 0,7 en marcha: cerrada en ${r.en} m`);
+  al70.push(enMarcha(r.censo));
+}
+assert.ok(carrera(5 * 104729, 1.5, FINAL - 200, FINAL + 1500, 0.7).paso, 'persecución con Monster y 0,7 en marcha');
+for (const [s, huidas, turbo, dt] of [[6, 0, 1], [8, 0, 1.5], [9, 3, 1.5, 1 / 20]]) {
+  const r = carreraInfinita(s * 15485863, 6, huidas, turbo, 0.7, dt);
+  assert.ok(r.paso, `infinito ${s} con 0,7 en marcha: cerrado en ${r.en} m`);
+}
+console.log(`tráfico en marcha: (${al70.join(', ')}) y sigue habiendo camino en pares, carreras, persecución con Monster e infinito a ${VEL_MAX} m/s y 20 cuadros por segundo`);
+
+// Cortes de carril (fase 5). 1) Cada corte permitido en todos los pares de tramos, uno por uno, encendido lo más
+// lejos y lo más justo: Homer está en el carril invadido, tarda REACCION en moverse y sigue vivo 25 m después de
+// que pase. A velocidad constante y agarrando la Monster justo al encenderse, a 60, 30 y 20 cuadros por segundo
+function forzados(v, despues, dt, semilla) {
+  const objetos = armar(pares, 4, despues, fijo(semilla), 0.7);
+  let probados = 0;
+  for (const o of objetos.filter(candidato)) for (const destino of [o.carril - 1, o.carril + 1]) {
+    if (Math.abs(destino) > 1) continue;
+    const [min, max] = ventanaCorte(v, o.f);
+    for (const falta of [max - 0.01, min + 0.01]) {
+      const rec = o.d - falta / o.f, cerca = objetos.filter(x => x.d > rec - 60 && x.d < o.d + 120);
+      if (!permite(cerca, o, destino, rec, v)) continue;
+      const correr = lista => pasable(lista, { velocidad: constante(despues), desde: rec, hasta: o.d + 25, inicio: destino, dt });
+      const cortado = { ...iniciar({ ...o }, destino), rLuz: rec };
+      const r = correr(cerca.map(x => (x === o ? cortado : x)));
+      // si ni sin el corte se podía arrancar ahí (debajo de algo de ese carril), no es un caso posible
+      if (!r.paso && !correr(cerca).paso) continue;
+      assert.ok(r.paso, `corte sin salida a ${v}→${despues} m/s, dt ${dt}: ${o.tipo} en ${o.d} al carril ${destino}, cerrado en ${r.en} m`);
+      probados++;
+    }
+  }
+  return probados;
+}
+let probados = 0;
+for (const [v, despues] of [[14, 14], [19, 19], [24, 24], [28, 28], [36, 36], [19, 28.5], [28, 36]])
+  for (const fps of [60, 30, 20]) probados += forzados(v, despues, 1 / fps, 31 + v);
+assert.ok(probados > 300, `solo ${probados} cortes probados`);
+// el corte sí amenaza: quien no llega a reaccionar, choca
+const solo = { ...iniciar(ob('bloque', 1, 60), 0), f: 1.5 };
+solo.rLuz = 60 - ventanaCorte(36, 1.5)[0] / 1.5;
+const frente = reaccion => pasable([solo], { velocidad: constante(36), desde: solo.rLuz, hasta: 70, inicio: 0, reaccion }).paso;
+assert.ok(frente(REACCION) && !frente(2));
+console.log(`cortes forzados: todo bien (${probados} casos de 14 a 36 m/s, a 60, 30 y 20 cuadros por segundo, también agarrando la Monster)`);
+
+// 2) carreras enteras e infinito con los cortes puestos
+let hechos = 0;
+for (const [s, dt] of [[1, 1 / 60], [2, 1 / 30], [3, 1 / 20]]) {
+  const c = cortador(s * 31, m => Math.min(NIVELES.length, nivelDe(m)));
+  const r = carrera(s * 7919, 1, 0, FINAL + 1500, MARCHA, dt, c);
+  assert.ok(r.paso, `carrera ${s} con cortes: cerrada en ${r.en} m`);
+  hechos += c.cortes.length;
+}
+const monster = cortador(77, () => 4);
+assert.ok(carrera(4 * 104729, 1.5, FINAL - 200, FINAL + 1500, MARCHA, 1 / 20, monster).paso, 'persecución con Monster y cortes');
+hechos += monster.cortes.length;
+for (const [s, huidas, turbo, dt, p] of [[6, 0, 1, 1 / 60, MARCHA], [8, 0, 1.5, 1 / 30, MARCHA], [9, 3, 1.5, 1 / 20, 0.7]]) {
+  const c = cortador(s * 53, () => 4), r = carreraInfinita(s * 15485863, 6, huidas, turbo, p, dt, c);
+  assert.ok(r.paso, `infinito ${s} con cortes: cerrado en ${r.en} m`);
+  hechos += c.cortes.length;
+}
+assert.ok(hechos > 40, `solo ${hechos} cortes en carrera`);
+console.log(`carreras con cortes: todo bien (${hechos} cortes)`);
+
+// Versión 38: mucho tráfico, hay que cambiarse de carril y saltar sin parar no sirve
+const vel = m => velocidadReal(m, 1);
+const segundos = m => { let s = 0; for (let x = 0; x < m; x++) s += 1 / vel(x); return s; };
+for (const v of [14, 19, 24, 28, 36]) for (const fps of [60, 30, 20]) {
+  const solo = { ...ob('bloque', 0, 60), f: 1.7 }, correr = (o, mas) => pasable([o], { velocidad: constante(v), hasta: 90, dt: 1 / fps, ...mas });
+  for (const y of ['arriba', 'abajo']) assert.ok(!correr(solo, { bot: s => (s.piso ? y : null) }).paso);
+  assert.ok(!correr(solo, { sinCambiar: true }).paso, 'una buseta no se salta');
+  assert.ok(!correr(ob('largo', 0, 60, 20), { sinCambiar: true }).paso, 'ni un bus largo sin rampa');
+}
+let minuto = 0;
+while (segundos(minuto) < 60) minuto += 10;
+const partes = [['minuto 1', 0, minuto], ...NIVELES.map((n, i) => [n, i * N, (i + 1) * N])];
+const medido = partes.map(() => ({ marcha: 0, cambios: 0 }));
+let sinVer = 0;
+const semillas = Array.from({ length: 8 }, (_, i) => (i + 1) * 7919);
+for (const s of semillas) {
+  const objetos = recorrido(s);
+  partes.forEach(([, a, b], i) => {
+    const min = (segundos(b) - segundos(a)) / 60;
+    const moviles = objetos.filter(o => o.clase === 'obstaculo' && o.f && o.d >= a && o.d < b);
+    medido[i].marcha += moviles.length / min / semillas.length;
+    if (!i) {
+      const d = moviles.map(o => o.d).sort((x, y) => x - y);
+      for (let k = 1; k < d.length; k++) sinVer = Math.max(sinVer, segundos(d[k]) - segundos(d[k - 1]));
+    }
+    const r = pasable(objetos.filter(o => o.d >= a && o.d < b + 30), { velocidad: vel, desde: Math.max(0, a - 20), hasta: b, dt: 1 / 30, contar: true });
+    assert.ok(r.paso);
+    medido[i].cambios += r.cambios / min / semillas.length;
+  });
+}
+console.log(medido.map((t, i) => `${partes[i][0]}: ${t.marcha.toFixed(0)} en marcha y ${t.cambios.toFixed(1)} cambios obligados por minuto`).join(' · '));
+console.log(`primer minuto: como mucho ${sinVer.toFixed(1)} s entre un vehículo en marcha y el siguiente`);
+assert.ok(medido[0].marcha >= 20 && medido.slice(1).every((t, i, a) => t.marcha >= (i ? a[i - 1].marcha : 20)), 'cada vez más tráfico');
+assert.ok(sinVer <= 7.5, `primer minuto: ${sinVer.toFixed(1)} s sin ver uno`);
+assert.ok(medido[0].cambios >= 9 && medido[0].cambios <= 15, 'primer minuto: un cambio cada 4-7 s');
+assert.ok(medido.slice(1).every(t => t.cambios >= 12 && t.cambios <= 24), 'después, uno cada 2,5-5 s');
+const azarBot = fijo(99);
+const bots = { quieto: { bot: () => null }, 'que solo salta': { bot: s => (s.piso ? 'arriba' : null) },
+  'que salta y se agacha': { bot: s => (s.piso && s.desliz <= 0 ? (azarBot() < 0.5 ? 'arriba' : 'abajo') : null) },
+  'perfecto sin cambiar de carril': { sinCambiar: true } };
+for (const [nombre, opciones] of Object.entries(bots)) {
+  const aguanta = Array.from({ length: 40 }, (_, i) => Math.max(0, pasable(recorrido((i + 1) * 104729), { velocidad: vel, hasta: FINAL, ...opciones }).t - segundos(CALMA))).sort((a, b) => a - b);
+  const media = aguanta.reduce((a, b) => a + b) / aguanta.length;
+  assert.ok(media <= 30 && aguanta[36] <= 40, `${nombre} aguanta ${media.toFixed(1)} s`);
+  console.log(`bot ${nombre}: ${media.toFixed(1)} s de media tras la calma (9 de cada 10, menos de ${aguanta[36].toFixed(1)} s)`);
+}
 
 // lo que tira Bana: siempre cabe un camino y nunca encima de otro obstáculo de su carril
 for (let s = 1; s <= 3000; s++) {

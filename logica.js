@@ -145,7 +145,7 @@ export function bordesBucle(abierta, exacta) {
 
 // efectos grabados (audio/sfx) y su volumen: iguala los que suenan más fuertes que otros
 export const SFX = {
-  lane_switch: 0.45, jump: 0.6, land: 1, slide: 0.55, chapa_pickup: 0.9, powerup_pickup: 0.5,
+  lane_switch: 0.45, jump: 0.6, land: 1, slide: 0.55, chapa_pickup: 0.9, powerup_pickup: 0.35, car_horn: 0.6,
   cafetera_warning: 0.8, cafetera_impact: 1.2, stumble: 1, crash: 1.2,
   trampolin: 0.6, trueno: 1, record: 0.8, lanzar: 0.4, ladrido: 0.6, mision: 0.9, victoria: 0.8,
   paso1: 0.22, paso2: 0.2, // discretos: no deben tapar chapas ni voces
@@ -219,7 +219,4 @@ export function vigilarFluidez(v, dura) {
 }
 
 // al agarrar un poder: partículas, destello de pantalla y micro pausa; calma: «reducir movimiento»
-export const estallidoDe = (ahorro, calma) => ({ particulas: ahorro ? 18 : 42, destello: !ahorro && !calma, pausa: calma ? 0 : 0.028 });
-// qué poder da color a la estela (null: solo viento blanco); manda el primero de la lista
-const CON_ESTELA = ['verity', 'monster', 'empanada', 'tabla', 'zapatos', 'iman', 'doble'];
-export const poderDeEstela = p => CON_ESTELA.find(id => p[id] > 0) ?? null;
+export const estallidoDe = (ahorro, calma) => ({ particulas: ahorro ? 24 : 60, destello: !ahorro && !calma, pausa: calma ? 0 : 0.028, calma });

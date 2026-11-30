@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { TECHO_CAVA, tramo, contacto, NOMBRES_TRAMOS, disponibles, TECHO, RAMPA, CALMA, calentamiento, arcoZapatos } from './tramos.js';
 import { velocidadDe, ALTURA_SALTO } from './logica.js';
+import { FACTOR_MOVIL } from './marcha.js';
+import { FILAS_OLEADA } from './tramos.js';
 
 // contacto con vehículos y rampas
 const bus = { tipo: 'largo', largo: 18 }, rampa = { tipo: 'rampa', largo: RAMPA };
@@ -15,6 +17,10 @@ assert.equal(contacto(cava, 0.2, -0.6, TECHO), 'frente', 'de bus a cava sin brin
 assert.deepEqual(contacto(cava, 0.2, -0.6, TECHO_CAVA - 0.3), { apoyo: TECHO_CAVA });
 assert.deepEqual(contacto({ tipo: 'rampa', largo: RAMPA, alto: TECHO_CAVA }, 3, 2.7, 1.3), { apoyo: TECHO_CAVA / 2 });
 assert.ok(TECHO_CAVA - 0.4 > ALTURA_SALTO && TECHO + ALTURA_SALTO > TECHO_CAVA, 'del piso no se llega; de un techo sí');
+// saltando desde el piso no se sube a ningún vehículo largo (versión 38: antes, en lo más alto del salto, sí)
+assert.equal(contacto(bus, -0.4, -0.7, ALTURA_SALTO), 'frente');
+assert.equal(contacto(bus, 5, 4.7, ALTURA_SALTO), 'lado');
+assert.deepEqual(contacto(bus, 5, 4.7, TECHO - 0.2), { apoyo: TECHO }, 'de techo a techo sigue perdonando un poco');
 assert.deepEqual(contacto(rampa, 0, -0.3, 0), { apoyo: 0 });
 assert.deepEqual(contacto(rampa, 3, 2.7, 1.0), { apoyo: TECHO / 2 });
 // subiendo nunca choca, ni despacio ni a la velocidad más alta (cuadros de hasta 2 unidades)
@@ -60,6 +66,26 @@ for (const a of NOMBRES_TRAMOS) for (const b of NOMBRES_TRAMOS) for (let i = 0; 
 assert.ok(NOMBRES_TRAMOS.length >= 18);
 assert.ok(disponibles(0).length >= 6 && disponibles(0).length < disponibles(2).length);
 assert.equal(disponibles(9).length, NOMBRES_TRAMOS.length);
+// filas (versión 36): entre las dos filas nunca hay que cruzar dos carriles (a 36 m/s no da tiempo)
+for (let i = 0; i < 3000; i++) {
+  const t = tramo(4, Math.random, undefined, 'filas'), pasan = d => [-1, 0, 1].filter(c => !t.objetos.some(o => o.d === d && o.carril === c && o.tipo === 'bloque'));
+  assert.ok(pasan(16).some(c => pasan(0).some(a => Math.abs(a - c) <= 1)), 'filas: dos carriles de golpe');
+}
+// oleadas: solo vehículos altos en marcha, cada fila tapa el carril que dejaba libre la anterior y siempre queda salida
+for (let s = 1; s <= 2000; s++) {
+  const nivel = 1 + (s % 4), t = tramo(nivel, Math.random, undefined, 'oleada'), v = t.objetos.filter(o => o.clase === 'obstaculo');
+  assert.ok(v.every(o => o.tipo === 'bloque' && o.f === FACTOR_MOVIL && o.modelo >= 0 && o.modelo < 4));
+  const filas = [...new Set(v.map(o => o.d))].map(d => v.filter(o => o.d === d).map(o => o.carril));
+  assert.equal(filas.length, FILAS_OLEADA[nivel - 1]);
+  let libres = [-1, 0, 1];
+  for (const tapados of filas) {
+    assert.ok(tapados.length < 3);
+    const ahora = [-1, 0, 1].filter(c => !tapados.includes(c));
+    assert.ok(ahora.some(c => libres.some(a => Math.abs(a - c) <= 1)), 'hay salida cerca');
+    if (libres.length === 1) assert.ok(tapados.includes(libres[0]), 'obliga a cambiarse');
+    libres = ahora;
+  }
+}
 console.log('tramos: todo bien');
 
 // salida tranquila: 6 a 8 segundos de chapas antes del primer tramo (se arranca a 14 m/s)

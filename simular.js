@@ -3,7 +3,9 @@
 // rampas y techos, saltar y caer, deslizarse y por último lo que se cruza en el piso. Sin poderes ni tabla 67:
 // un tropiezo de costado cuenta como perder, y el trampolín se esquiva o se salta (no se usa)
 import { choca, cruza, ANCHO, SEGUIR, GRAVEDAD, IMPULSO, BAJADA, DESLIZ, restoDesliz } from './logica.js';
-import { contacto, FACTOR_MOVIL } from './tramos.js';
+import { contacto } from './tramos.js';
+import { factorDe } from './marcha.js';
+import { maniobraCorte } from './cortes.js';
 
 export const REACCION = 0.25; // segundos mínimos entre dos gestos (cambiar de carril, saltar, deslizarse)
 const SOLIDOS = ['rampa', 'largo', 'movil'];
@@ -33,7 +35,7 @@ function avanzar(s, gesto, cerca, espera, sinBajada, dt) {
   if (y <= suelo) { y = suelo; vy = 0; piso = true; } else if (y > suelo + 0.05) piso = false;
   desliz = restoDesliz(desliz, piso, dt);
   for (const o of cerca) {
-    if (o.solido || !cruza(o.antes, o.z, o.largo) || Math.abs(o.carril * ANCHO - x) > 1.1) continue;
+    if (o.solido || !cruza(o.antes, o.z, o.largo) || Math.abs((o.x ?? o.carril * ANCHO) - x) > 1.1) continue;
     if (o.clase === 'trampolin' ? y < 0.7 : choca(o.tipo, y, desliz > 0)) return null;
   }
   return { c, x, y, vy, piso, desliz, espera: gesto ? espera : Math.max(0, s.espera - 1) };
@@ -45,21 +47,34 @@ const clave = (s, dt) => (((((s.c + 1) * 64 + Math.round(s.x * 10) + 30) * 128 +
 // tiros(metros, objetos, meter): opcional, se llama cada cuadro; meter(o) añade un obstáculo (lo que tira Bana).
 // primero: [cuadro, gesto] obliga a quedarse quieto hasta ese cuadro y hacer ahí ese gesto (para medir ventanas).
 // dt: duración de un cuadro (el juego nunca da pasos de más de 0,05 s, ni a 20 cuadros por segundo).
-// Devuelve { paso: true } o { paso: false, en: metros donde ya no quedaba camino }
-export function pasable(objetos, { velocidad, desde = 0, hasta, reaccion = REACCION, sinBajada = false, tiros, primero, dt = DT } = {}) {
+// inicio: carril en que arranca Homer (su primera reacción cuenta desde ahí). Un vehículo con `corte` (cortes.js)
+// se mete de lado desde el metro `rLuz`; tiros también puede empezar cortes en los objetos que recibe.
+// bot(estado): el único gesto que se le permite en cada cuadro (así se mide cuánto aguanta quien solo salta);
+// sinCambiar: puede saltar y deslizarse con toda la puntería que quiera, pero nunca cambia de carril;
+// contar: además devuelve en `cambios` los mínimos cambios de carril con que se puede pasar (los obligados).
+// Devuelve { paso: true, t } o { paso: false, en: metros donde ya no quedaba camino, t: segundos aguantados }
+export function pasable(objetos, { velocidad, desde = 0, hasta, reaccion = REACCION, sinBajada = false, tiros, primero, inicio, dt = DT, bot, sinCambiar = false, contar = false } = {}) {
   // copias propias, ordenadas por d: cada cuadro solo se miran las que están cerca
   const lista = objetos.filter(o => o.clase === 'obstaculo' || o.clase === 'trampolin')
-    .map(o => ({ ...o, solido: SOLIDOS.includes(o.tipo), f: o.tipo === 'movil' ? FACTOR_MOVIL : 1 })).sort((a, b) => a.d - b.d);
+    .map(o => ({ ...o, solido: SOLIDOS.includes(o.tipo), f: factorDe(o) })).sort((a, b) => a.d - b.d);
   const meter = o => { const n = { ...o, solido: false, f: 1 }, i = lista.findIndex(x => x.d > n.d); lista.splice(i < 0 ? lista.length : i, 0, n); };
   hasta ??= Math.max(...lista.map(o => o.d + (o.largo || 0))) + 4;
   const espera = Math.round(reaccion / dt) - 1;
-  let estados = new Map([[0, { c: 0, x: 0, y: 0, vy: 0, piso: true, desliz: 0, espera: 0 }]]), rec = desde, ini = 0;
+  const c0 = inicio ?? 0, arranque = { c: c0, x: c0 * ANCHO, y: 0, vy: 0, piso: true, desliz: 0, espera: inicio === undefined ? 0 : espera, n: 0 };
+  let estados = new Map([[0, arranque]]), rec = desde, ini = 0, t = 0;
   const cerca = [];
   for (let cuadro = 0; rec < hasta; cuadro++) {
     const antes = rec;
     rec += velocidad(rec) * dt;
+    t += dt;
     tiros?.(rec, lista, meter);
     while (ini < lista.length && lista[ini].d + (lista[ini].largo || 0) + 4 < antes) ini++;
+    for (let i = ini; i < lista.length && lista[i].d < rec + 90; i++) {
+      const o = lista[i];
+      if (!o.corte) continue;
+      if (rec >= o.rLuz) o.t = (o.t ?? 0) + dt;
+      o.x = (o.corte.desde + (o.carril - o.corte.desde) * maniobraCorte(o.t ?? 0).avance) * ANCHO;
+    }
     cerca.length = 0;
     for (let i = ini; i < lista.length && lista[i].d < rec + 4; i++) {
       const o = lista[i];
@@ -70,16 +85,17 @@ export function pasable(objetos, { velocidad, desde = 0, hasta, reaccion = REACC
     const nuevos = new Map();
     for (const s of estados.values()) {
       const gestos = primero && cuadro <= primero[0] ? [cuadro === primero[0] ? primero[1] : null]
-        : s.espera > 0 ? [null] : [null, ...(s.c > -1 ? ['izq'] : []), ...(s.c < 1 ? ['der'] : []), ...(s.piso ? ['arriba'] : []), 'abajo'];
+        : bot ? [bot(s)] : s.espera > 0 ? [null] : [null, ...(s.c > -1 && !sinCambiar ? ['izq'] : []), ...(s.c < 1 && !sinCambiar ? ['der'] : []), ...(s.piso ? ['arriba'] : []), 'abajo'];
       for (const g of gestos) {
         const n = avanzar(s, g, cerca, espera, sinBajada, dt);
         if (!n) continue;
         const k = clave(n, dt), otro = nuevos.get(k);
-        if (!otro || n.espera < otro.espera) nuevos.set(k, n);
+        n.n = s.n + (g === 'izq' || g === 'der');
+        if (!otro || (contar && n.n !== otro.n ? n.n < otro.n : n.espera < otro.espera)) nuevos.set(k, n);
       }
     }
-    if (!nuevos.size) return { paso: false, en: Math.round(rec * 10) / 10 };
+    if (!nuevos.size) return { paso: false, en: Math.round(rec * 10) / 10, t };
     estados = nuevos;
   }
-  return { paso: true };
+  return { paso: true, t, cambios: Math.min(...[...estados.values()].map(s => s.n)) };
 }

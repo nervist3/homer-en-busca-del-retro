@@ -9,7 +9,8 @@ Todos vienen de [Freesound](https://freesound.org) con licencia [Creative Common
 | land | 422754 | Landing_Stone_2.wav | KieranKeegan | CC0 | https://freesound.org/people/KieranKeegan/sounds/422754/ |
 | slide | 405456 | Slide / Whoosh | Mountain_Man | CC0 | https://freesound.org/people/Mountain_Man/sounds/405456/ |
 | chapa_pickup | 691965 | Coin collect Sound | Gavynator | CC0 | https://freesound.org/people/Gavynator/sounds/691965/ |
-| powerup_pickup | 455857 | simple power up.wav | Tissman | CC0 | https://freesound.org/people/Tissman/sounds/455857/ |
+| powerup_pickup | 328120 | PowerUp.wav | kianda | CC0 | https://freesound.org/people/kianda/sounds/328120/ |
+| car_horn | 423990 | Car horn beep beep two beeps honk honk | AmishRob | CC0 | https://freesound.org/people/AmishRob/sounds/423990/ |
 | cafetera_warning | 320181 | hint.wav | dland | CC0 | https://freesound.org/people/dland/sounds/320181/ |
 | cafetera_impact | 573147 | Hitting a kitchen pot | fleurescence | CC0 | https://freesound.org/people/fleurescence/sounds/573147/ |
 | stumble | 50918 | Friction Dry Short 1.aif | RutgerMuller | CC0 | https://freesound.org/people/RutgerMuller/sounds/50918/ |
