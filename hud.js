@@ -1,4 +1,4 @@
-// Efectos sobre la pantalla: chapas que vuelan al marcador, anuncios, rayos y confeti
+// Efectos sobre la pantalla: chapas que vuelan al marcador, anuncios, rayos, destello y confeti
 const $ = id => document.getElementById(id);
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 let volando = 0;
@@ -36,6 +36,15 @@ export function rayos() {
     { opacity: 0.8, transform: 'scale(1.1)', offset: 0.3 },
     { opacity: 0, transform: 'scale(1)' },
   ], { duration: 420, easing: 'ease-out' });
+}
+// destello blanco suave sobre toda la pantalla al agarrar un poder
+export function fogonazo() {
+  $('fogonazo').animate([{ opacity: 0.15 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+}
+// la entrada al Modo Infinito: destello fuerte que se apaga despacio; con «reducir movimiento», tenue y sin golpe
+export function destelloInfinito() {
+  $('fogonazo').animate(quieto.matches ? [{ opacity: 0 }, { opacity: 0.25 }, { opacity: 0 }] : [{ opacity: 0.95 }, { opacity: 0.6, offset: 0.2 }, { opacity: 0 }],
+    { duration: quieto.matches ? 900 : 1100, easing: 'ease-out' });
 }
 export function confeti(cantidad = 60) {
   if (quieto.matches) return;

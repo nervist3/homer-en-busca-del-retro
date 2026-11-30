@@ -1,10 +1,11 @@
-﻿import assert from 'node:assert/strict';
-import { conjunto, multiplicador, leerMetas, avanzar, recogerLetra, palabraDe, abrirCaja, costoRevivir, MAXIMO, cobrarDiario, lograr, DIARIO, DISENOS, EVENTOS, semanaDe, eventoDe, elegirDiseno, avanzarEvento, cobrarEvento, anotarPartida } from './metas.js';
+import assert from 'node:assert/strict';
+import { PRECIO_MALTA, comprarMalta, conjunto, multiplicador, leerMetas, avanzar, recogerLetra, palabraDe, abrirCaja, costoRevivir, MAXIMO, cobrarDiario, lograr, DIARIO, DISENOS, EVENTOS, semanaDe, eventoDe, elegirDiseno, avanzarEvento, cobrarEvento, anotarPartida, anotarInfinito, EMPANADAS, elegirEmpanada, anotarRecord, TOPE_RECORDS } from './metas.js';
 
 const hoy = '2026-11-29';
 const m = leerMetas(null, hoy);
-assert.deepEqual(m, { conjunto: 0, progreso: [0, 0, 0], reto: { fecha: hoy, letras: 0 }, tablas: 3, ventajas: 1, diario: { fecha: '', racha: 0 }, logros: [],
-  disenos: ['clasica'], diseno: 'clasica', estadisticas: { partidas: 0, metros: 0, chapas: 0, mejorMetros: 0 }, evento: { semana: semanaDe(hoy), progreso: 0, cobrado: false } });
+assert.deepEqual(m, { conjunto: 0, progreso: [0, 0, 0], reto: { fecha: hoy, letras: 0 }, tablas: 3, ventajas: 1, maltas: 0, diario: { fecha: '', racha: 0 }, logros: [],
+  disenos: ['clasica'], diseno: 'clasica', estadisticas: { partidas: 0, metros: 0, chapas: 0, mejorMetros: 0 }, evento: { semana: semanaDe(hoy), progreso: 0, cobrado: false },
+  infinito: { metros: 0, puntos: 0, tokens: 0 }, empanadas: ['clasica'], empanada: 'clasica', records: [] });
 assert.deepEqual(leerMetas('{mal', hoy), m);
 assert.equal(leerMetas('{"tablas":0}', hoy).tablas, 0, 'cero tablas se respeta');
 assert.equal(leerMetas(`{"reto":{"fecha":"2026-11-28","letras":3}}`, hoy).reto.letras, 0, 'otro día reinicia');
@@ -31,7 +32,17 @@ for (let i = 1; i < n; i++) assert.equal(recogerLetra(m), false);
 assert.equal(recogerLetra(m), true);
 assert.equal(recogerLetra(m), false, 'el premio es una vez al día');
 for (const x of [0, 0.5, 0.99]) { const r = abrirCaja(() => x); assert.ok(r.chapas >= 0 && r.tablas >= 0 && r.chapas + r.tablas > 0); }
-assert.deepEqual([0, 1, 2].map(costoRevivir), [200, 400, 800]);
+assert.deepEqual([0, 1, 2, 3].map(costoRevivir), [1, 2, 4, 8]);
+// Maltas: datos viejos o dañados empiezan en cero; se compran a 67.000 chapas y se conservan al guardar
+assert.equal(PRECIO_MALTA, 67000);
+for (const dato of ['{"tablas":2}', '{"maltas":-3}', '{"maltas":"abc"}', '{"maltas":null}', '{"maltas":{}}', '{"maltas":1e999}'])
+  assert.equal(leerMetas(dato, hoy).maltas, 0, dato);
+assert.equal(leerMetas('{"maltas":2.9}', hoy).maltas, 2);
+const b2 = leerMetas(null, hoy);
+for (const chapas of [0, PRECIO_MALTA - 1, NaN]) assert.equal(comprarMalta(b2, chapas), null);
+assert.equal(b2.maltas, 0);
+assert.equal(comprarMalta(b2, PRECIO_MALTA + 5), 5);
+assert.equal(leerMetas(JSON.stringify(b2), hoy).maltas, 1);
 const d = leerMetas(null, hoy);
 assert.equal(cobrarDiario(d, '2026-11-01').chapas, DIARIO[0]);
 assert.equal(cobrarDiario(d, '2026-11-01'), null, 'una vez al día');
@@ -44,6 +55,11 @@ assert.equal(lograr(d, 'combo').id, 'combo');
 assert.equal(lograr(d, 'combo'), null);
 assert.equal(lograr(d, 'inventado'), null);
 assert.deepEqual(leerMetas(JSON.stringify(d), hoy).logros, ['combo']);
+// versión 28: el logro nuevo del Casco no borra los que ya se tenían
+const conPerros = leerMetas('{"logros":["ganda","piks","bana"]}', hoy);
+assert.deepEqual(conPerros.logros, ['piks', 'ganda', 'bana']);
+assert.equal(lograr(conPerros, 'casco').premio, 250);
+assert.deepEqual(leerMetas(JSON.stringify(conPerros), hoy).logros, ['piks', 'casco', 'ganda', 'bana']);
 
 // un guardado de la versión 4 conserva todo y gana los campos nuevos
 const viejo = { conjunto: 2, progreso: [1, 2, 3], reto: { fecha: hoy, letras: 2 }, tablas: 7, ventajas: 4, diario: { fecha: hoy, racha: 3 }, logros: ['partida'] };
@@ -97,4 +113,47 @@ assert.equal(anotarPartida(q, { metros: 200, chapas: 5 }), false);
 assert.deepEqual(q.estadisticas, { partidas: 2, metros: 700, chapas: 35, mejorMetros: 500 });
 assert.equal(q.evento.progreso, 700);
 assert.equal(anotarPartida(q, { metros: 9000, chapas: 0 }), true);
+// Modo Infinito (versión 29): un guardado anterior empieza en cero; lo dañado no rompe nada; se guarda lo mejor
+const v28 = leerMetas('{"maltas":3,"logros":["bana"]}', hoy);
+assert.deepEqual([v28.infinito, v28.maltas, v28.logros], [{ metros: 0, puntos: 0, tokens: 0 }, 3, ['bana']]);
+assert.deepEqual(leerMetas('{"infinito":{"metros":"x","puntos":-5,"tokens":2.7}}', hoy).infinito, { metros: 0, puntos: 0, tokens: 2 });
+assert.deepEqual(leerMetas('{"infinito":null}', hoy).infinito, { metros: 0, puntos: 0, tokens: 0 });
+anotarInfinito(v28, { metros: 1234.9, puntos: 500000.5 });
+anotarInfinito(v28, { metros: 100, puntos: 9 });
+v28.infinito.tokens++;
+assert.deepEqual(leerMetas(JSON.stringify(v28), hoy).infinito, { metros: 1234, puntos: 500000, tokens: 1 });
+assert.equal(lograr(v28, 'token').premio, 6700);
+
+// versión 31: apariencias de la empanada y top 10 de récords. Lo viejo o dañado arranca con lo de siempre
+const v30 = leerMetas('{"maltas":2,"disenos":["oro"],"diseno":"oro","infinito":{"tokens":1}}', hoy);
+assert.deepEqual([v30.empanadas, v30.empanada, v30.records, v30.diseno, v30.maltas], [['clasica'], 'clasica', [], 'oro', 2]);
+for (const dato of ['{"empanadas":"oro","empanada":"oro","records":"x"}', '{"empanadas":[1,null],"empanada":null,"records":{"0":{"puntos":5}}}', '{"records":null}'])
+  assert.deepEqual([leerMetas(dato, hoy).empanadas, leerMetas(dato, hoy).empanada, leerMetas(dato, hoy).records], [['clasica'], 'clasica', []], dato);
+const caraE = EMPANADAS.at(-1);
+const em = leerMetas(null, hoy);
+assert.equal(EMPANADAS[0].precio, 0);
+assert.equal(elegirEmpanada(em, caraE.precio - 1, caraE.id), null);
+assert.equal(elegirEmpanada(em, NaN, caraE.id), null);
+assert.equal(elegirEmpanada(em, caraE.precio + 7, caraE.id), 7);
+assert.equal(elegirEmpanada(em, 0, 'clasica'), 0);
+assert.equal(elegirEmpanada(em, 0, caraE.id), 0, 'la empanada comprada no se cobra otra vez');
+assert.equal(elegirEmpanada(em, 1e9, 'inventada'), null);
+assert.deepEqual([em.disenos, em.diseno], [['clasica'], 'clasica'], 'la empanada no toca la tabla');
+assert.deepEqual(leerMetas(JSON.stringify(em), hoy), em);
+// récords: se ordenan, se quedan 10, entran con su puesto y lo dañado se descarta
+const rc = leerMetas(null, hoy);
+assert.equal(anotarRecord(rc, { puntos: 0 }), 0, 'una partida sin puntos no entra');
+assert.equal(anotarRecord(rc, { puntos: 'x' }), 0);
+for (let i = 1; i <= TOPE_RECORDS; i++) assert.equal(anotarRecord(rc, { puntos: i * 100, metros: i, fecha: hoy }), 1);
+assert.equal(rc.records.length, TOPE_RECORDS);
+assert.equal(anotarRecord(rc, { puntos: 50 }), 0, 'por debajo del décimo no entra');
+assert.equal(anotarRecord(rc, { puntos: 550.7, metros: 9.9, infinito: 300, tokens: 2, fecha: hoy }), 6);
+assert.deepEqual(rc.records[5], { puntos: 550, metros: 9, infinito: 300, tokens: 2, fecha: hoy });
+assert.equal(rc.records.length, TOPE_RECORDS);
+assert.equal(rc.records.at(-1).puntos, 200, 'se cae el último');
+assert.equal(anotarRecord(rc, { puntos: 1000 }), 2, 'en empate queda delante la más vieja');
+assert.deepEqual(leerMetas(JSON.stringify(rc), hoy).records, rc.records);
+const rotos = leerMetas(`{"records":[{"puntos":10,"fecha":"ayer","tokens":-1},null,7,"x",{"puntos":-5},{"puntos":30,"tokens":1,"fecha":"${hoy}"},${'{"puntos":1},'.repeat(20)}{"puntos":2}]}`, hoy).records;
+assert.deepEqual(rotos.slice(0, 3), [{ puntos: 30, metros: 0, infinito: 0, tokens: 1, fecha: hoy }, { puntos: 10, metros: 0, infinito: 0, tokens: 0, fecha: '' }, { puntos: 2, metros: 0, infinito: 0, tokens: 0, fecha: '' }]);
+assert.equal(rotos.length, TOPE_RECORDS);
 console.log('metas: todo bien');

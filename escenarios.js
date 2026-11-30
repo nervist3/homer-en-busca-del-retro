@@ -1,5 +1,6 @@
-// Los tres escenarios, basados en las fotos de la carpeta referencias (versión low poly).
+// Los cuatro escenarios, basados en las fotos de la carpeta referencias (versión low poly).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { B, C, E, pieza } from './piezas.js';
 import { cielo } from './graficos.js';
 import { modelo } from './modelos3d.js';
@@ -59,6 +60,11 @@ const PISOS = {
     }
   },
   grama: c => { rect(c, '#4c9a3f', 0, 0, 256, 256); motas(c, ['#458c39', '#57a848', '#3f8234'], 600, 5); },
+  adoquin: c => { // calles del Casco Central: adoquines trabados
+    rect(c, '#7d6f5f', 0, 0, 256, 256);
+    const tonos = ['#a8977f', '#9b8a73', '#b3a28a', '#94846e'];
+    for (const i of reparto(16)) for (const k of reparto(9)) rect(c, tonos[(i * 7 + k * 3) % 4], k * 32 - (i % 2) * 16 + 1, i * 16 + 1, 30, 14);
+  },
 };
 
 export function letrero(texto, w, h, { fondo, color = '#fff', tam = 0.62 } = {}) {
@@ -85,7 +91,6 @@ const palmera = () => pieza('palmera', () => [
 const arbolito = () => modelo('arbol', { alto: 3.1 });
 // poste de luz con el brazo hacia la pista
 const farol = (lado, alto) => modelo('farol', { alto, giro: [0, -lado * PI / 2, 0] });
-const asta = () => pieza('asta', () => [C(0xc62f2a, 0.05, 0.06, 5.4, 0, 2.7, 0, 6), E(0xe8c34a, 0.1, 0, 5.45)]);
 const farolNegro = () => modelo('farolillo', { alto: 3.7 });
 
 // ---------- URBE ----------
@@ -300,6 +305,109 @@ const casa = i => pieza(`casa${i}`, () => {
   ];
 });
 
+// ---------- Curva de Molina y Casco Central ----------
+// casas coloniales de colores (como las de la calle Carabobo): zócalo, portón de madera, ventanas con reja y
+// cornisa blanca. Las dos aceras van en una sola malla por fila; sinIzquierda deja hueco para el teatro
+const COLONIAL = [0xf06292, 0xffd54f, 0x4fc3f7, 0x81c784, 0xff8a65, 0xba68c8, 0x4db6ac, 0xffb74d];
+const TRIM = 0xfaf6ea, MADERA = 0x6b3b1f, REJA = 0x1c1e22, VIDRIO = 0x2c3a44;
+function fachadaColonial(color, alto, balcon, lado) {
+  const x = lado * 7.2, cara = x - lado * 1.6, sale = s => cara - lado * s; // hacia la pista
+  return [
+    B(color, 3.2, alto, 6, x, alto / 2),
+    B(TRIM, 3.36, 0.28, 6.1, x, alto - 0.1), B(TRIM, 3.5, 0.12, 6.2, x, alto + 0.08),
+    B(0x8d6e63, 0.06, 0.7, 6, sale(0.03), 0.35),
+    B(TRIM, 0.08, 2.7, 1.6, sale(0.04), 1.35), B(MADERA, 0.1, 2.4, 1.25, sale(0.06), 1.2),
+    ...[-1.9, 1.9].flatMap(z => [B(TRIM, 0.08, 1.9, 1.15, sale(0.04), 1.75, z), B(VIDRIO, 0.1, 1.6, 0.85, sale(0.06), 1.7, z),
+      ...[-0.27, 0, 0.27].map(d => B(REJA, 0.14, 1.6, 0.05, sale(0.1), 1.7, z + d))]),
+    ...(balcon ? [
+      B(TRIM, 0.7, 0.1, 4.8, sale(0.35), 2.95), B(REJA, 0.05, 0.55, 4.8, sale(0.68), 3.25),
+      ...[-1.5, 0, 1.5].map(z => B(VIDRIO, 0.08, 1, 0.7, sale(0.04), 3.6, z)),
+    ] : []),
+  ];
+}
+const filaColonial = (i, sinIzquierda) => pieza(`colonial${i}${sinIzquierda}`, () => [
+  ...(sinIzquierda ? [] : fachadaColonial(COLONIAL[i % 8], 3.6 + (i % 3) * 0.6, i % 3 === 2, -1)),
+  ...fachadaColonial(COLONIAL[(i + 3) % 8], 3.6 + ((i + 1) % 3) * 0.6, (i + 1) % 3 === 2, 1),
+]);
+const acera = () => pieza('acera', () => LADOS.flatMap(s => [B(0xc9c2b4, 2.1, 0.16, 6, s * 4.6, 0.08), B(0xe8e2d4, 0.18, 0.22, 6, s * 3.62, 0.11)]));
+// cables de luz cruzando la calle entre dos postes, colgando un poco
+const cables = () => pieza('cables', () => [
+  ...LADOS.map(s => B(0x5b4a3a, 0.2, 7.6, 0.2, s * 5.4, 3.8)),
+  ...[-0.25, 0.25].flatMap(z => reparto(4).map(k => B(REJA, 2.75, 0.04, 0.04, -4.05 + k * 2.7, 7.1 - [0.15, 0.45, 0.45, 0.15][k], z, [0, 0, [-0.11, -0.04, 0.04, 0.11][k]]))),
+]);
+// letrero verde de carretera sobre la pista
+function portal(texto) {
+  const base = pieza('portalVerde', () => [
+    ...LADOS.map(s => B(0x8d96a5, 0.3, 7.6, 0.3, s * 5.2, 3.8)), B(0x8d96a5, 10.7, 0.25, 0.25, 0, 7.3, -0.15),
+    B(0xf4f4f0, 7.8, 1.75, 0.1, 0, 6.35), B(0x0b6b3a, 7.6, 1.55, 0.12, 0, 6.35),
+  ]);
+  const nombre = letrero(texto, 7.3, 1.2, { color: '#fff', tam: 0.62 });
+  nombre.position.set(0, 6.35, 0.08);
+  return grupo(base, nombre);
+}
+// avisos de bodegas que sobresalen de la fachada, de cara a quien corre
+const AVISOS = [['BODEGA', '#d8322a', '#fff'], ['PANADERÍA', '#ffd21e', '#3a1d00'], ['FARMACIA', '#1f8a4c', '#fff'],
+  ['TEQUEÑOS', '#1d4ed8', '#ffd21e'], ['ABASTO', '#6d28d9', '#fff'], ['MERCADO', '#f2761f', '#fff']];
+const avisos = [];
+const aviso = i => (avisos[i] ??= letrero(AVISOS[i][0], 1.8, 0.5, { fondo: AVISOS[i][1], color: AVISOS[i][2], tam: 0.6 })).clone();
+// el Teatro Baralt: frente neoclásico crema con columnas y frontón escalonado
+function teatroBaralt() {
+  const CREMA2 = 0xf1e4c6, OCRE = 0xd9b77a;
+  const edificio = pieza('teatro', () => [
+    B(CREMA2, 9, 6.6, 3, 0, 3.3, -1.6), B(0xd8d2c4, 9.4, 0.3, 1.4, 0, 0.15, 0.5),
+    B(OCRE, 9.4, 0.5, 3.3, 0, 6.6, -1.5), B(OCRE, 8.8, 0.55, 0.6, 0, 5.75, 0.15),
+    ...[-3.6, -2.16, -0.72, 0.72, 2.16, 3.6].map(x => C(TRIM, 0.2, 0.24, 5.2, x, 2.9, 0.15, 10)),
+    ...[-2.88, 0, 2.88].map(x => B(0x3b2a20, 1.1, 2.5, 0.1, x, 1.35, -0.05)),
+    ...[-2.88, -1.44, 0, 1.44, 2.88].map(x => B(VIDRIO, 0.6, 1.1, 0.1, x, 4.3, -0.05)),
+    // frontón: escalones que dibujan el triángulo, con el borde ocre
+    ...[[8.4, 0], [6.2, 1], [4, 2], [1.8, 3]].map(([w, k]) => B(CREMA2, w, 0.42, 0.5, 0, 7.06 + k * 0.42, 0)),
+    ...LADOS.map(s => B(OCRE, 5.1, 0.22, 0.6, s * 2.25, 7.85, 0, [0, 0, -s * 0.36])),
+  ]);
+  const nombre = letrero('TEATRO BARALT', 5.4, 0.7, { color: '#5a3a1a', tam: 0.72 });
+  nombre.position.set(0, 5.78, 0.47);
+  return grupo(edificio, nombre);
+}
+
+// ---------- URBE de noche: lo que brilla sin luces de verdad ----------
+// ventanas encendidas y luces rojas de la antena: material que no se oscurece
+const materialLuz = new THREE.MeshBasicMaterial({ vertexColors: true });
+const ENCENDIDA = 0xffd27a, FRIA = 0xbfe4ff;
+// cada edificio: los paños del frente (de cara a quien corre) y las celosías del costado, unas sí y otras no
+const ventanas = (lado, k) => pieza(`ventanas${lado}${k}`, () => {
+  const cara = -lado * 1.52 - lado * 0.035;
+  return [
+    ...[1.15, 3.05, 4.95].filter((_, f) => (f + k) % 3 !== 1).map(y => B(ENCENDIDA, 1.55, 1.05, 0.02, lado * 0.4, y, 3.06)),
+    ...[-2, 0, 2].flatMap((z, n) => [1.3, 3.1, 4.75].filter((_, f) => (f + n + k) % 2 === 0).map(y => B(n === 1 ? FRIA : ENCENDIDA, 0.01, 1.1, 0.85, cara, y, z))),
+  ];
+}, materialLuz);
+const lucesAntena = () => pieza('lucesAntena', () => [E(0xff2a2a, 0.3, 0, 21.9), ...LADOS.map(s => E(0xff2a2a, 0.2, s * 0.95, 12.2))], materialLuz);
+// halo del farol y su charco de luz en el piso, sumados encima de lo que haya (una sola malla por farol)
+let materialHalo;
+const geometriasHalo = {};
+function haloFarol(lado) {
+  materialHalo ??= new THREE.MeshBasicMaterial({
+    map: lienzo(64, 64, c => {
+      const g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+      g.addColorStop(0, '#fff3c4'); g.addColorStop(0.3, '#ffcf6a88'); g.addColorStop(1, '#ffb34700');
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+    }),
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  geometriasHalo[lado] ??= mergeGeometries([
+    new THREE.PlaneGeometry(1.7, 1.7).translate(-lado * 0.65, 3.55, 0),
+    new THREE.PlaneGeometry(4.2, 4.2).rotateX(-PI / 2).translate(-lado * 1.3, 0.04, 0),
+  ]);
+  return new THREE.Mesh(geometriasHalo[lado], materialHalo);
+}
+// cielo de noche con estrellas y luna (no se apaga con la noche: clima.js lo deja tal cual)
+const cieloNoche = () => lienzo(256, 512, c => {
+  const g = c.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#050818'); g.addColorStop(0.28, '#141c4a'); g.addColorStop(0.46, '#262c66'); g.addColorStop(1, '#262c66');
+  c.fillStyle = g; c.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 70; i++) circulo(c, i % 5 ? '#c9d4ff' : '#fff', (i * 89) % 256, (i * 37 + (i * i) % 23) % 210, i % 7 ? 0.8 : 1.4);
+  circulo(c, '#f4f1d8', 196, 72, 15); circulo(c, '#141c4a', 203, 68, 13);
+});
+
 export function crearEscenarios(escena) {
   const moviles = []; // { m, largo, marcha }
   // marcha: velocidad propia además de la del recorrido
@@ -319,25 +427,8 @@ export function crearEscenarios(escena) {
   escena.add(pieza('bordes', () => [-3.5, 3.5].map(x => B(0xf4c430, 0.12, 0.02, 140, x, 0.02, -55))));
   for (const i of reparto(28)) for (const x of [-1.1, 1.1]) poner(escena, pieza('raya', () => [B(0xf7f3e8, 0.12, 0.02, 1.6)]), x, 8 - i * 4, 0.03, 112);
 
+  // en el orden del recorrido: Puente, Paseo, Casco Central y URBE de noche
   const temas = [
-    { cielo: ['#1673d6', '#55adf2', '#bfe6fb'], nube: '#ffffffd9', armar(g) {
-      piso(g, 'plazaUrbe', 120, 200, -0.06, 9);
-      piso(g, 'baldosas', 7.4, 140, 0, 7.4);
-      for (const i of reparto(12)) for (const s of LADOS) {
-        const z = 6 - i * 10 - (s > 0 ? 4 : 0);
-        if (s < 0 && (i === 9 || i === 10)) continue; // hueco despejado para la entrada
-        poner(g, edificioUrbe(s, i), s * 9.4, z);
-        poner(g, i % 2 ? pasillo() : muro(), s * (i % 2 ? 5.9 : 5.2), z - 5);
-        poner(g, i % 2 ? palmera() : modelo('palmera1', { alto: 3.9 }), s * 5.4, z + 0.5);
-        if (i % 4 === 1) poner(g, asta(), s * 4.5, z - 2);
-        if (i % 4 === 3) poner(g, farol(s, 3.8), s * 4.5, z - 2);
-      }
-      poner(g, entradaUrbe(), 0, -42);
-      const fachada = fachadaUrbe();
-      fachada.rotation.y = 0.7;
-      poner(g, fachada, -9.4, -92);
-      poner(g, antena(), -13, -68);
-    } },
     { cielo: ['#2b7fd0', '#7cc3ee', '#d6eef7'], nube: '#ffffffe6', armar(g) {
       piso(g, 'lago', 240, 200, -4.6, 30);
       piso(g, 'asfalto', 7.8, 140, 0, 7.8);
@@ -371,10 +462,54 @@ export function crearEscenarios(escena) {
       nombre.position.y = 9.4;
       poner(g, grupo(nombre, pieza('postesPaseo', () => LADOS.map(s => B(0x1c1e22, 0.18, 10, 0.18, s * 4.5, 5, -0.05)))), 0, -102);
     } },
+    // la Curva de Molina y el Casco Central: calle de casas coloniales de colores, cables, bodegas y el Teatro Baralt
+    { cielo: ['#2f7fd8', '#86c5ef', '#f6e3b4'], nube: '#ffffffe0', armar(g) {
+      piso(g, 'adoquin', 120, 200, -0.06, 6);
+      piso(g, 'asfalto', 7.8, 140, 0, 7.8);
+      for (const i of reparto(20)) {
+        const z = 8 - i * 6, plaza = z < -52 && z > -78; // a la izquierda, plaza frente al teatro
+        poner(g, filaColonial(i % 10, plaza), 0, z);
+        poner(g, acera(), 0, z);
+        if (i % 2 === 0) poner(g, aviso((i / 2) % AVISOS.length), (i % 4 || plaza ? 1 : -1) * 5.2, z - 1.5, 3.1);
+        if (i % 3 === 1) for (const s of LADOS) if (!(plaza && s < 0)) poner(g, farolNegro(), s * 4.9, z);
+      }
+      for (const i of reparto(5)) poner(g, cables(), 0, -10 - i * 24);
+      const teatro = teatroBaralt();
+      teatro.rotation.y = 0.55;
+      poner(g, teatro, -10.5, -66);
+      for (const z of [-56, -74]) poner(g, arbolito(), -6.4, z);
+      poner(g, portal('CURVA DE MOLINA'), 0, -40);
+      poner(g, portal('CASCO CENTRAL · CALLE CARABOBO'), 0, -100);
+    } },
+    // URBE de noche: el mismo campus con ventanas encendidas, faroles con halo, letreros de neón y cielo estrellado
+    { cielo: ['#050818', '#141c4a', '#262c66'], noche: true, armar(g) {
+      piso(g, 'plazaUrbe', 120, 200, -0.06, 9);
+      piso(g, 'baldosas', 7.4, 140, 0, 7.4);
+      for (const i of reparto(12)) for (const s of LADOS) {
+        const z = 6 - i * 10 - (s > 0 ? 4 : 0);
+        if (s < 0 && (i === 9 || i === 10)) continue; // hueco despejado para la entrada
+        poner(g, edificioUrbe(s, i), s * 9.4, z);
+        poner(g, ventanas(s, i % 3), s * 9.4, z);
+        poner(g, i % 2 ? pasillo() : muro(), s * (i % 2 ? 5.9 : 5.2), z - 5);
+        poner(g, palmera(), s * 5.4, z + 0.5); // de noche no se nota la del modelo, que pesa más
+        if (i % 2 === 1) { poner(g, farol(s, 3.8), s * 4.5, z - 2); poner(g, haloFarol(s), s * 4.5, z - 2); }
+      }
+      poner(g, entradaUrbe(), 0, -42);
+      const nombre = letrero('UNIVERSIDAD DR. RAFAEL BELLOSO CHACÍN', 10, 0.75, { fondo: '#0b0f2a', color: '#3dfcff', tam: 0.55 });
+      poner(g, nombre, 0, -41.8, 13.7); // encima del arco de la entrada
+      const fachada = fachadaUrbe();
+      fachada.rotation.y = 0.7;
+      poner(g, fachada, -9.4, -92);
+      const neon = letrero('URBE', 2.6, 1.1, { fondo: '#0b0f2a', color: '#ff3fb4', tam: 0.85 });
+      neon.position.y = 4.6;
+      poner(g, grupo(neon, pieza('posteNeon', () => [B(0x1c1e22, 0.16, 4.1, 0.16, 0, 2.05)])), 6.6, -60);
+      poner(g, antena(), -13, -68);
+      poner(g, lucesAntena(), -13, -68);
+    } },
   ];
   const grupos = temas.map(t => { const g = new THREE.Group(); t.armar(g); g.visible = false; escena.add(g); return g; });
   const aletear = poblar(grupos, poner, letrero);
-  const cielos = temas.map(t => cielo(t.cielo, t.nube));
+  const cielos = temas.map(t => (t.noche ? cieloNoche() : cielo(t.cielo, t.nube)));
   for (const c of cielos) c.wrapS = THREE.RepeatWrapping; // para que las nubes puedan pasar
   const tunel = crearTunel();
   escena.add(tunel.malla);
@@ -383,9 +518,14 @@ export function crearEscenarios(escena) {
     pendiente = 0;
     if (nivel - 1 === actual) return;
     actual = nivel - 1;
-    grupos.forEach((g, i) => { g.visible = i === actual; });
+    // los escenarios escondidos tampoco recalculan sus posiciones cada cuadro
+    grupos.forEach((g, i) => { g.visible = g.matrixWorldAutoUpdate = i === actual; });
     escena.background = cielos[actual];
-    escena.fog = new THREE.Fog(temas[actual].cielo[2], 48, 100);
+    escena.userData.cieloDeNoche = !!temas[actual].noche; // clima.js no lo oscurece otra vez
+    // la misma niebla con otro color: una niebla nueva obliga a revisar el sombreador de cada material
+    escena.fog ??= new THREE.Fog(0, 48, 100);
+    escena.fog.color.set(temas[actual].cielo[2]);
+    escena.fog.base = escena.fog.color.clone();
   }
   return {
     // cambio inmediato, sin túnel (menú y comienzo de partida)

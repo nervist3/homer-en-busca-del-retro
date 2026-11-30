@@ -73,8 +73,9 @@ export const sonidos = {
   trueno: () => efecto('trueno', 1, 0.25), // llega un instante después del relámpago
   record: () => efecto('record'),
   lanzar: () => efecto('lanzar', variarTono()),
-  pedo: () => efecto('pedo', variarTono()),
   ladrido: () => [0, 0.22].forEach(en => efecto('ladrido', variarTono(), en)),
   mision: () => efecto('mision'),
   victoria: () => efecto('victoria'),
+  // el Token Pirata se teletransporta: el del poder muy grave y un barrido agudo (sin grabaciones nuevas)
+  teletransporte: () => { efecto('powerup_pickup', 0.55); efecto('lane_switch', 1.7, 0.06); },
 };

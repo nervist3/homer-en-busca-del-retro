@@ -1,15 +1,22 @@
-﻿// Modelos 3D descargados (modelos/props, ya reducidos con modelos/reducir.mjs a partir de modelos/extra)
+﻿// Modelos 3D descargados (modelos/props y modelos/cerca, rehechos con modelos/rehornear.py a partir de modelos/extra)
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const NOMBRES = ['desodorante', 'globo67', 'camioneta_azul', 'camioneta_verde', 'empanada', 'bus_verde', 'bus_rojo', 'bus_claro', 'palmera1', 'pala', 'farol', 'verity', 'ladrillo', 'cafetera',
   'perro', 'lata', 'zapato', 'caja', 'valla', 'arbol', 'fuente', 'farolillo', 'bote', 'cono', 'persona', 'velo', 'pelicano',
-  'basilica', 'monumento'];
+  'porpuesto', 'cava', 'carro', 'carrito', 'basilica', 'monumento'];
 // de cerca se cambia a la versión detallada (modelos/cerca); los monumentos solo tienen una
 const SOLO_LEJOS = ['basilica', 'monumento'];
-// shortcut: a 120 (el alcance de la cámara) casi todo se dibuja detallado; bajarlo si en celulares va lento
-const LEJOS = 120; // metros desde la cámara a partir de los que basta la versión liviana
+// metros desde la cámara a partir de los que basta la versión liviana. A 24 se notaba el cambio porque la
+// liviana iba facetada; ahora las dos van suaves, y desde 50 m la textura de 256 px se ve igual que la de 512
+export const DETALLE = { normal: 50, ahorro: 30 };
+let lejos = DETALLE.normal;
 const originales = {}, detallados = {}, ajustados = {};
+// cambia la distancia de las piezas que ya están en la escena y de las que se creen después
+export function detalle(escena, ahorro) {
+  lejos = ahorro ? DETALLE.ahorro : DETALLE.normal;
+  escena.traverse(o => { if (o.isLOD) o.levels[1].distance = lejos; });
+}
 
 export async function cargarModelos(loader) {
   const cargar = async (ruta, suave) => {
@@ -25,7 +32,8 @@ export async function cargarModelos(loader) {
     };
   };
   await Promise.all(NOMBRES.map(async nombre => {
-    originales[nombre] = await cargar(`modelos/props/${nombre}.glb`, false);
+    // la liviana va suave como la detallada (si la tiene), para que el cambio no se note
+    originales[nombre] = await cargar(`modelos/props/${nombre}.glb`, !SOLO_LEJOS.includes(nombre));
     if (SOLO_LEJOS.includes(nombre)) return;
     // si falta la detallada, el juego sigue con la liviana
     detallados[nombre] = await cargar(`modelos/cerca/${nombre}.glb`, true).catch(e => { console.warn(e.message); return undefined; });
@@ -34,11 +42,11 @@ export async function cargarModelos(loader) {
 // Malla del modelo encajada en las medidas pedidas (si falta alguna, se escala en proporción),
 // centrada en x y z, apoyada en y = 0 salvo que se pida centrada.
 export function modelo(nombre, medidas = {}) {
-  const lejos = ajustar(originales[nombre], `${nombre} lejos`, medidas);
-  if (!detallados[nombre]) return lejos;
+  const liviana = ajustar(originales[nombre], `${nombre} lejos`, medidas);
+  if (!detallados[nombre]) return liviana;
   const lod = new THREE.LOD(); // three elige el nivel solo, según la distancia a la cámara
   lod.addLevel(ajustar(detallados[nombre], `${nombre} cerca`, medidas), 0);
-  lod.addLevel(lejos, LEJOS, 0.1);
+  lod.addLevel(liviana, lejos, 0.1);
   return lod;
 }
 function ajustar(origen, nombre, { ancho, alto, largo, giro = [0, 0, 0], centrado = false }) {

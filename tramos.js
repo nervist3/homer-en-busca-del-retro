@@ -1,7 +1,11 @@
 // El recorrido: tramos pensados (vehículos largos, rampas, techos, chapas que guían). Sin gráficos.
-import { fila } from './logica.js';
+import { fila, METROS_POR_NIVEL, NIVELES } from './logica.js';
+import { COMBINADOS, combinadosDe, ALTO_TOKEN } from './infinito.js';
 
 export const TECHO = 2.2;   // alto de los vehículos largos
+export const TECHO_CAVA = 3.0; // el camión cava, más alto: se sube por una rampa más empinada o brincando desde un techo
+export const techoDe = o => o.alto ?? TECHO; // rampas y vehículos largos sin `alto` son de TECHO
+export const CARRO = 2.8;   // largo del carro bajo, que se salta (logica.js: ALTO_CARRO)
 export const RAMPA = 6;     // largo de una rampa
 export const FACTOR_MOVIL = 1.5; // los que vienen en contra se acercan más rápido
 
@@ -13,13 +17,13 @@ export function contacto(o, frente, frenteAntes, y) {
   if (frente < -0.5 || cola - o.largo > 0.5) return null;
   if (o.tipo === 'rampa') {
     // se compara con la altura de un instante antes: así aguanta aunque se avance rápido
-    const altura = f => TECHO * Math.min(1, Math.max(0, f / o.largo));
+    const altura = f => techoDe(o) * Math.min(1, Math.max(0, f / o.largo));
     if (y >= altura(frenteAntes) - 0.6) return { apoyo: altura(frente) };
-  } else if (y >= TECHO - 0.4) return { apoyo: TECHO };
+  } else if (y >= techoDe(o) - 0.4) return { apoyo: techoDe(o) };
   return frenteAntes < -0.5 ? 'frente' : 'lado';
 }
 
-const obstaculo = (tipo, carril, d, largo = 0) => ({ clase: 'obstaculo', tipo, carril, d, largo });
+const obstaculo = (tipo, carril, d, largo = 0, alto = TECHO) => conAlto({ clase: 'obstaculo', tipo, carril, d, largo }, alto);
 const chapa = (carril, d, y = 0.8) => ({ clase: 'chapa', carril, d, y });
 const linea = (carril, d, n, y) => Array.from({ length: n }, (_, i) => chapa(carril, d + i * 1.8, y));
 // arco de chapas que dibuja el salto sobre algo bajo
@@ -27,12 +31,17 @@ const arco = (carril, d) => [-2, -1, 0, 1, 2].map(i => chapa(carril, d + i * 1.5
 // con los súper zapatos: arco alto que dibuja un salto entero de `largo` metros
 export const arcoZapatos = (carril, d, largo, altura) =>
   Array.from({ length: 9 }, (_, i) => chapa(carril, d + largo * i / 8, 0.8 + altura * (1 - (i / 4 - 1) ** 2)));
-// rampa + vehículo largo, con chapas subiendo y por el techo
-const subida = (carril, d, largo) => [
-  obstaculo('rampa', carril, d, RAMPA), obstaculo('largo', carril, d + RAMPA, largo),
-  ...[1.5, 3.5, 5.5].map(x => chapa(carril, d + x, 0.8 + TECHO * x / RAMPA)),
-  ...linea(carril, d + RAMPA + 1.5, Math.floor((largo - 2) / 1.8), TECHO + 0.8),
+// `alto` solo cuando no es TECHO (así lo de siempre queda igual)
+const conAlto = (o, alto) => (alto === TECHO ? o : { ...o, alto });
+// chapas sobre un techo: `piso` dice dónde cae su sombra
+const sobreTecho = (carril, d, n, alto) => linea(carril, d, n, alto + 0.8).map(o => ({ ...o, piso: alto }));
+// rampa + vehículo largo, con chapas subiendo (sin sombra) y por el techo
+const subida = (carril, d, largo, alto = TECHO) => [
+  conAlto(obstaculo('rampa', carril, d, RAMPA), alto), conAlto(obstaculo('largo', carril, d + RAMPA, largo), alto),
+  ...[1.5, 3.5, 5.5].map(x => ({ ...chapa(carril, d + x, 0.8 + alto * x / RAMPA), rampa: true })),
+  ...sobreTecho(carril, d + RAMPA + 1.5, Math.floor((largo - 2) / 1.8), alto),
 ];
+const carro = (carril, d) => obstaculo('carro', carril, d, CARRO);
 
 export const CALMA = 100; // metros sin obstáculos al empezar: unos 7 s
 // hileras de chapas que pasean por los carriles, con un respiro para cambiarse
@@ -41,6 +50,14 @@ export const calentamiento = () => [0, -1, 0, 1, 0].flatMap((carril, i) => linea
 // Cada tramo deja el carril `c` (o uno con rampa) siempre transitable.
 // una fila igual en los tres carriles: todo se salta o todo se pasa deslizando
 const barrera = (tipo, d) => [-1, 0, 1].map(carril => obstaculo(tipo, carril, d));
+
+// La Malta nunca va en el piso normal: un tramo solo señala su sitio y siguienteTramo decide si sale
+const enTecho = (carril, d, alto = TECHO) => ({ carril, d, y: alto + 1.1, piso: alto });
+// zona de lanzamientos de la persecución final: dos filas de cafeteras y la Malta en medio
+const cafeteras = (azar) => ({
+  nombre: 'cafeteras', largo: 32, malta: { carril: Math.floor(azar() * 3) - 1, d: 16, y: 1.1 },
+  objetos: [4, 28].flatMap(d => barrera('bajo', d).map(o => ({ ...o, cafetera: true }))),
+});
 
 const TRAMOS = {
   filas(nivel, azar) {
@@ -68,7 +85,7 @@ const TRAMOS = {
   },
   techos(nivel, azar, [a, b, c]) { // dos vehículos vecinos: se salta de un techo al otro
     const vecino = Math.abs(a - b) === 1 ? b : c, otro = vecino === b ? c : b;
-    return { largo: 42, objetos: [
+    return { largo: 42, malta: enTecho(vecino, 36), objetos: [
       ...subida(a, 2, 24),
       obstaculo('largo', vecino, 20, 18), ...linea(vecino, 22, 8, TECHO + 0.8),
       obstaculo('bajo', otro, 14), ...arco(otro, 14),
@@ -94,6 +111,15 @@ const TRAMOS = {
     const [primero, segundo] = azar() < 0.5 ? ['bajo', 'alto'] : ['alto', 'bajo'];
     return { largo: 24, objetos: [...barrera(primero, 3), ...barrera(segundo, 21)] };
   },
+  // la valla viene justo detrás de lo que se salta: o se rueda en cuanto se pasa (bajada rápida) o se
+  // salta tarde para caer ya agachándose
+  saltaYrueda(nivel, azar, [a]) {
+    return { largo: 12, objetos: [...barrera('bajo', 3), ...barrera('alto', 9), ...arco(a, 3), ...linea(a, 9, 2, 0.5)] };
+  },
+  // y otra vez a saltar: sin cancelar el salto con la bajada rápida no se llega al piso a tiempo
+  saltaRuedaSalta(nivel, azar, [a]) {
+    return { largo: 20, objetos: [...barrera('bajo', 3), ...barrera('alto', 10), ...barrera('bajo', 18), ...linea(a, 10, 2, 0.5), ...arco(a, 18)] };
+  },
   serpiente(nivel, azar, [a, b, c]) { // esquivar a un lado y a otro
     return { largo: 46, objetos: [
       obstaculo('bloque', a, 2), obstaculo('bloque', b, 17), obstaculo('bloque', c, 32), obstaculo('bloque', a, 44),
@@ -118,8 +144,8 @@ const TRAMOS = {
   dosRampas(nivel, azar, [a, b, c]) {
     return { largo: 34, objetos: [...subida(a, 2, 22), ...subida(b, 8, 20), obstaculo('bloque', c, 16), ...linea(c, 0, 6)] };
   },
-  brincoDeTecho(nivel, azar, [a, , c]) { // hueco entre dos techos: se salta
-    return { largo: 44, objetos: [...subida(a, 2, 16), obstaculo('largo', a, 28, 14), ...arco(a, 26).map(o => ({ ...o, y: o.y + TECHO })), ...linea(c, 6, 16)] };
+  brincoDeTecho(nivel, azar, [a, , c]) { // hueco entre dos techos: se salta (en el infinito, ahí flota el Token Pirata)
+    return { largo: 44, malta: enTecho(a, 39), token: { carril: a, d: 26, y: TECHO + ALTO_TOKEN }, objetos: [...subida(a, 2, 16), obstaculo('largo', a, 28, 14), ...arco(a, 26).map(o => ({ ...o, y: o.y + TECHO })), ...linea(c, 6, 16)] };
   },
   dobleContravia(nivel, azar, [a, b, c]) {
     return { largo: 50, reservado: b, objetos: [obstaculo('movil', a, 4, 8), obstaculo('movil', b, 26, 8), ...linea(c, 2, 18)] };
@@ -137,14 +163,35 @@ const TRAMOS = {
     const desde = Math.abs(a - b) === 1 ? b : 0;
     return { largo: 28, objetos: [{ ...obstaculo('perro', a, 12), desde: desde === a ? c : desde }, obstaculo('alto', b, 26), ...linea(c, 2, 12)] };
   },
-  intruso(nivel, azar, [a, b, c]) { // una camioneta se mete en otro carril; c queda libre
-    return { largo: 36, objetos: [{ ...obstaculo('bloque', a, 16), desde: b }, obstaculo('bajo', b, 34), ...linea(c, 6, 14)] };
+  intruso(nivel, azar) { // un bus avisa y se pasa al carril vecino; el tercero queda libre
+    const lado = azar() < 0.5 ? -1 : 1, [desde, carril] = azar() < 0.5 ? [0, lado] : [lado, 0];
+    return { largo: 36, objetos: [{ ...obstaculo('bloque', carril, 16), desde }, obstaculo('bajo', desde, 34), ...linea(-lado, 6, 14)] };
   },
   trampolin(nivel, azar, [a, b, c]) { // rebota y pasa volando sobre la buseta
     const vuelo = [3, 5, 7, 9, 11, 13, 15, 17].map(x => { const t = x / 17; return chapa(a, 2 + x, 0.8 + 15.8 * t - 13.5 * t * t); });
     return { largo: 34, objetos: [
       { clase: 'trampolin', tipo: 'trampolin', carril: a, d: 2, largo: 0, y: 0 },
       obstaculo('bloque', a, 11), obstaculo(azar() < 0.5 ? 'bajo' : 'alto', b, 14), ...vuelo, ...linea(c, 4, 10),
+    ] };
+  },
+  // Fase 11: el camión cava (techo más alto), el carro bajo que se salta y la buseta / carrito como bloques
+  cava(nivel, azar, [a, b, c]) { // rampa empinada al techo del cava; al lado, un carro que se salta
+    return { largo: 32, malta: enTecho(a, 27.6, TECHO_CAVA), objetos: [
+      ...subida(a, 2, 21, TECHO_CAVA),
+      carro(b, 12), ...arco(b, 12 + CARRO / 2), ...linea(c, 4, 12),
+    ] };
+  },
+  escalon(nivel, azar, [a, b, c]) { // del techo de un bus se brinca al del cava, que está más alto
+    return { largo: 40, malta: enTecho(a, 36, TECHO_CAVA), objetos: [
+      ...subida(a, 2, 15), obstaculo('largo', a, 23, 14, TECHO_CAVA),
+      ...arco(a, 22).slice(0, 4).map(o => ({ ...o, y: o.y + TECHO })), ...sobreTecho(a, 27.5, 5, TECHO_CAVA),
+      obstaculo('bloque', b, 20), ...linea(c, 6, 14),
+    ] };
+  },
+  carros(nivel, azar, [a, b, c]) { // carros estacionados: se saltan (o se busca el hueco)
+    return { largo: 24, objetos: [
+      carro(a, 3), carro(b, 3), obstaculo('bloque', c, 3), ...arco(a, 3 + CARRO / 2),
+      carro(c, 19), carro(b, 19), ...linea(a, 12, 5),
     ] };
   },
   zigzag(nivel, azar, [a, b]) {
@@ -156,7 +203,17 @@ const TRAMOS = {
 };
 export const NOMBRES_TRAMOS = Object.keys(TRAMOS);
 // dificultad a partir de la cual aparece cada tramo (los que no figuran salen desde el principio)
-const DESDE = { callejero: 1, intruso: 1, surtido: 1, trampolin: 1, pasillo: 1, serpiente: 1, saltaYagacha: 1, techos: 1, contravia: 1, escalera: 1, embudo: 2, brincoDeTecho: 2, dobleContravia: 2, avalancha: 2 };
+// (en el Puente la dificultad no pasa de 2: las combinaciones de bajada rápida no salen en el primer escenario)
+const DESDE = { callejero: 1, intruso: 1, surtido: 1, trampolin: 1, pasillo: 1, serpiente: 1, saltaYagacha: 1, techos: 1, contravia: 1, escalera: 1, embudo: 2, brincoDeTecho: 2, dobleContravia: 2, avalancha: 2,
+  saltaYrueda: 3, saltaRuedaSalta: 4, carros: 1, escalon: 2 };
+// cada [tipo, largo, alto] de vehículo largo que puede salir: se preparan al cargar para no crearlos a media carrera
+export const claveVehiculo = o => `${o.tipo}${o.largo}${o.alto ?? ''}`;
+export function vehiculos() {
+  const vistos = new Map();
+  for (const n of NOMBRES_TRAMOS) for (const o of tramo(3, Math.random, undefined, n).objetos)
+    if (o.tipo === 'largo' || o.tipo === 'movil') vistos.set(claveVehiculo(o), [o.tipo, o.largo, o.alto]);
+  return [...vistos.values()];
+}
 export const disponibles = dificultad => NOMBRES_TRAMOS.filter(n => (DESDE[n] ?? 0) <= dificultad);
 
 const mezclar = (azar) => {
@@ -170,24 +227,66 @@ export function tramo(nivel, azar = Math.random, reservado, nombre, dificultad =
   const elegido = nombre ?? opciones[Math.floor(azar() * opciones.length)];
   const t = TRAMOS[elegido](nivel, azar, mezclar(azar));
   t.nombre = elegido;
-  if (reservado !== undefined) t.objetos = t.objetos.filter(o => o.carril !== reservado);
+  if (reservado !== undefined) t.objetos = t.objetos.filter(o => o.carril !== reservado && o.desde !== reservado);
+  // sin su vehículo o sin la rampa (se acaban de quitar) no hay Malta
+  if (t.malta && (t.malta.carril === reservado || !t.objetos.some(o => o.tipo === 'rampa'))) t.malta = undefined;
   if (t.reservado === reservado) t.reservado = undefined;
   return t;
 }
 
 // los que exigen reaccionar seguido; tras DUROS_SEGUIDOS de ellos sale un paseo de respiro
-export const DIFICILES = new Set(['convoy', 'techos', 'contravia', 'saltaYagacha', 'serpiente', 'embudo', 'surtido', 'pasillo', 'brincoDeTecho', 'dobleContravia', 'avalancha', 'huecos', 'callejero', 'intruso']);
+export const DIFICILES = new Set(['convoy', 'techos', 'contravia', 'saltaYagacha', 'serpiente', 'embudo', 'surtido', 'pasillo', 'brincoDeTecho', 'dobleContravia', 'avalancha', 'huecos', 'callejero', 'intruso',
+  'saltaYrueda', 'saltaRuedaSalta', 'escalon', 'carros']);
 export const DUROS_SEGUIDOS = 3;
-// el tramo que toca en la carrera `c` ({ nivel, tramos, ultimo, reservado, duros }); pone al día todo menos `tramos`
+// espacio entre tramos, en segundos de carrera según el escenario (nunca menos de 12 m). El Puente sigue como antes
+export const HUECO = [0.75, 0.7, 0.62, 0.55];
+export const huecoDe = (nivel, velocidad) => Math.max(12, velocidad * HUECO[Math.min(HUECO.length, nivel) - 1]);
+// rareza de la Malta, en metros: la primera desde MALTA_DESDE, otra no antes de MALTA_CADA, y aun así
+// solo con probabilidad MALTA_AZAR en cada sitio de riesgo
+export const MALTA_DESDE = 1500, MALTA_CADA = 2000, MALTA_AZAR = 0.5;
+const FINAL = NIVELES.length * METROS_POR_NIVEL;
+
+// el tramo que toca en la carrera `c` ({ nivel, tramos, ultimo, reservado, duros, siguiente, malta });
+// pone al día todo menos `tramos` y `siguiente`. En el Modo Infinito además { infinito: metro en que empezó,
+// token: desde qué metro toca el Token Pirata }: dificultad del último escenario, más tramos combinados y el token
 export function siguienteTramo(c, azar = Math.random) {
+  const infinito = c.infinito !== undefined, nivel = infinito ? NIVELES.length : c.nivel;
+  const lista = c.siguiente >= c.malta; // sin esos datos nunca sale Malta
+  const zona = lista && c.siguiente >= FINAL && c.reservado === undefined && c.duros < DUROS_SEGUIDOS && azar() < MALTA_AZAR;
   // los tramos difíciles van saliendo según se avanza; se evita repetir el anterior
-  const dificultad = c.nivel - 1 + Math.min(2, Math.floor(c.tramos / 7));
-  const obligado = c.tramos === 0 ? 'filas' : c.duros >= DUROS_SEGUIDOS ? 'paseo' : undefined;
-  let t;
-  for (let intento = 0; intento < 3 && (!t || t.nombre === c.ultimo); intento++)
-    t = tramo(c.nivel, azar, c.reservado, obligado, dificultad);
+  const dificultad = nivel - 1 + Math.min(2, Math.floor(c.tramos / 7));
+  const token = infinito && !zona && c.tramos > 0 && c.duros < DUROS_SEGUIDOS && c.reservado === undefined && c.siguiente >= c.token;
+  const combinados = infinito && COMBINADOS.filter(n => n !== c.ultimo);
+  const obligado = c.tramos === 0 ? 'filas' : c.duros >= DUROS_SEGUIDOS ? 'paseo' : token ? 'brincoDeTecho'
+    : infinito && azar() < combinadosDe(c.siguiente - c.infinito) ? combinados[Math.floor(azar() * combinados.length)] : undefined;
+  let t = zona ? cafeteras(azar) : undefined;
+  for (let intento = 0; intento < 3 && (!t || (!zona && !obligado && t.nombre === c.ultimo)); intento++)
+    t = tramo(nivel, azar, c.reservado, obligado, dificultad);
+  if (lista && t.malta && (zona || azar() < MALTA_AZAR)) {
+    t.objetos.push({ clase: 'malta', tipo: 'malta', ...t.malta });
+    c.malta = c.siguiente + MALTA_CADA;
+  }
+  if (token) { // hasta que se resuelva (tocarlo, que huya o que quede atrás) no sale otro
+    t.objetos.push({ clase: 'token', tipo: 'token', ...t.token });
+    c.token = Infinity;
+  }
   c.ultimo = t.nombre;
   c.reservado = t.reservado;
-  c.duros = t.nombre === 'paseo' ? 0 : c.duros + DIFICILES.has(t.nombre);
+  c.duros = t.nombre === 'paseo' ? 0 : c.duros + (zona || DIFICILES.has(t.nombre));
   return t;
+}
+
+export const RADIO_REVIVIR = 30;
+// lo que se lleva la espuma al revivir: todo obstáculo que toque el radio. Si cae una rampa, también su
+// vehículo (sin ella el carril quedaría cerrado) y ninguna Malta se queda flotando sin techo
+export function aLimpiar(objetos, recorrido) {
+  const cerca = o => {
+    const falta = (o.d - recorrido) * (o.tipo === 'movil' ? FACTOR_MOVIL : 1);
+    return falta <= RADIO_REVIVIR && falta + (o.largo || 0) >= -RADIO_REVIVIR;
+  };
+  const fuera = new Set(objetos.filter(o => (o.clase === 'obstaculo' || o.clase === 'malta') && cerca(o)));
+  for (const r of [...fuera]) if (r.tipo === 'rampa')
+    for (const o of objetos) if (o.tipo === 'largo' && o.carril === r.carril && Math.abs(o.d - r.d - r.largo) < 0.1) fuera.add(o);
+  for (const m of objetos) if (m.clase === 'malta' && [...fuera].some(o => o.tipo === 'largo' && o.carril === m.carril && m.d >= o.d && m.d <= o.d + o.largo)) fuera.add(m);
+  return [...fuera];
 }

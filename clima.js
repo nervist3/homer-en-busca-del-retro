@@ -8,6 +8,7 @@ const quieto = matchMedia('(prefers-reduced-motion: reduce)'); // sin destellos 
 
 export function crearClima(escena, cielo, sol) {
   const luces = [cielo.intensity, sol.intensity], color = cielo.color.clone(), azul = new THREE.Color(0x8fa6ff);
+  const morado = new THREE.Color(0xc04dff); // el Modo Infinito tiñe luz y niebla (clima.neon, de 0 a 1)
   const puntos = new Float32Array(GOTAS * 6);
   const gota = (i, y) => {
     const x = Math.random() * 20 - 10, z = Math.random() * 36 - 30;
@@ -23,7 +24,7 @@ export function crearClima(escena, cielo, sol) {
 
   return (clima, dt) => {
     anochecer(clima.noche);
-    if (clima.noche > 0.6 && !quieto.matches && (proximo -= dt) <= 0) {
+    if (clima.rayos > 0.6 && !quieto.matches && (proximo -= dt) <= 0) {
       rayo = 0.35;
       proximo = 4 + Math.random() * 5;
       sonidos.trueno();
@@ -35,11 +36,15 @@ export function crearClima(escena, cielo, sol) {
     cielo.intensity = luces[0] * (1 - oscuro * 0.65);
     sol.intensity = luces[1] * (1 - oscuro);
     cielo.color.copy(color).lerp(azul, clima.noche);
-    escena.backgroundIntensity = (1 - oscuro) ** 2 + luz * 0.5; // el cielo oscurece más que las cosas
+    if (clima.neon) cielo.color.lerp(morado, clima.neon * 0.3);
+    // el cielo oscurece más que las cosas; el de URBE de noche ya viene oscuro (escenarios.js) y no se apaga otra vez
+    const cieloFijo = escena.userData.cieloDeNoche;
+    escena.backgroundIntensity = (cieloFijo ? 1 : (1 - oscuro) ** 2) + luz * 0.5;
     // la niebla parte siempre del color del lugar
     if (escena.fog) {
       escena.fog.base ??= escena.fog.color.clone();
-      escena.fog.color.copy(escena.fog.base).multiplyScalar(1 - oscuro);
+      escena.fog.color.copy(escena.fog.base).multiplyScalar(cieloFijo ? 1 : 1 - oscuro);
+      if (clima.neon) escena.fog.color.lerp(morado, clima.neon * 0.2);
     }
     lluvia.visible = clima.lluvia > 0;
     if (!lluvia.visible) return;

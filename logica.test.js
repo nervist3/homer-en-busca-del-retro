@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { premioCaja, DURACION, premioRaspando, nivelDe, choca, fila, leerMejoras, comprar, duracionDe, PRECIOS, METROS_POR_NIVEL as N, velocidadDe, SUBIDA, loQueFalto } from './logica.js';
+import { premioCaja, DURACION, premioRaspando, nivelDe, choca, fila, leerMejoras, comprar, duracionDe, PRECIOS, METROS_POR_NIVEL as N, velocidadDe, SUBIDA, loQueFalto, velocidadReal, TOPE, TOPE_TURBO } from './logica.js';
 
 assert.equal(nivelDe(0), 1);
 assert.equal(nivelDe(N - 1), 1);
@@ -11,16 +11,21 @@ assert.equal(velocidadDe(0), 14);
 assert.equal(velocidadDe(N - 1), 19);
 assert.equal(velocidadDe(N), 19, 'al cambiar de nivel no salta');
 assert.equal(velocidadDe(N + SUBIDA), 21.5);
-assert.equal(velocidadDe(N * 3 + 500), 24, 'tope');
-for (let m = 1, antes = 14; m < N * 4; m++) { const v = velocidadDe(m); assert.ok(v >= antes && v - antes < 0.1, `salto en ${m} m`); antes = v; }
+assert.equal(velocidadDe(N * 2 + 500), 24);
+assert.equal(velocidadDe(N * 3 + 500), 26.5, 'URBE de noche');
+assert.equal(velocidadDe(N * 4 + 500), TOPE, 'tope en la persecución');
+assert.equal(velocidadReal(N * 4 + 500, 1.5), TOPE_TURBO, 'la Monster tampoco pasa de su tope');
+assert.equal(velocidadReal(0, 1.5), 21);
+for (let m = 1, antes = 14; m < N * 6; m++) { const v = velocidadDe(m); assert.ok(v >= antes && v - antes < 0.1, `salto en ${m} m`); antes = v; }
 
-assert.deepEqual(loQueFalto(900, 0, 1800), ['Siguiente escenario: Puente sobre el Lago, a 400 m'], 'sin récord previo');
+assert.deepEqual(loQueFalto(900, 0, 1800), ['Siguiente escenario: Paseo de La Chinita, a 400 m'], 'sin récord previo');
 assert.equal(loQueFalto(900.7, 1000, 0)[0], 'Te faltaron 100 puntos para tu récord');
 assert.equal(loQueFalto(1000, 1000, 0)[0], 'Te faltaron 1 puntos para tu récord');
 assert.equal(loQueFalto(1001, 1000, 0)[0], '🏆 ¡Nuevo récord!');
-assert.match(loQueFalto(0, 0, N)[0], /La Chinita, a 2.?200 m/);
-assert.equal(loQueFalto(0, 0, N * 3 - 100)[0], 'La persecución final de Bana, a 100 m');
-assert.equal(loQueFalto(0, 0, N * 3)[0], '¡Ya estabas persiguiendo a Bana!');
+assert.match(loQueFalto(0, 0, N)[0], /Casco Central, a 2.?200 m/);
+assert.equal(loQueFalto(0, 0, N * 3 - 100)[0], 'Siguiente escenario: URBE de noche, a 100 m');
+assert.equal(loQueFalto(0, 0, N * 4 - 100)[0], 'La persecución final de Bana, a 100 m');
+assert.equal(loQueFalto(0, 0, N * 4)[0], '¡Ya estabas persiguiendo a Bana!');
 
 assert.ok(choca('bajo', 0, false));
 assert.ok(!choca('bajo', 1.5, false));
@@ -56,7 +61,7 @@ console.log('logica: todo bien');
 
 // tanda 5: noche, lluvia y trampolín
 import { climaEn, CICLO, ALTURA_TRAMPOLIN } from './logica.js';
-assert.deepEqual(climaEn(0), { lluvia: 0, noche: 0 });
+assert.deepEqual(climaEn(0), { lluvia: 0, noche: 0, rayos: 0 });
 assert.equal(climaEn(420).lluvia, 1);
 assert.equal(climaEn(CICLO + 1000).noche, 1, 'se repite');
 for (let m = 0; m < CICLO; m++) { const c = climaEn(m); assert.ok(c.lluvia >= 0 && c.lluvia <= 1 && c.noche >= 0 && c.noche <= 1 && !(c.lluvia && c.noche)); }
@@ -71,7 +76,7 @@ const grados = r => Math.round(r * 180 / Math.PI * 1000) / 1000;
 assert.equal(grados(ladeoCamara(0.2, 1)), -3);
 assert.equal(grados(ladeoCamara(0.2, -1)), 3);
 assert.ok(!ladeoCamara(0, 1) && !ladeoCamara(0.2, 0), 'sin cambio de carril no hay giro');
-assert.deepEqual([aperturaDe(14, false), aperturaDe(10, false), aperturaDe(100, false), aperturaDe(14, true)], [62, 62, 77, 66]);
+assert.deepEqual([aperturaDe(14, false), aperturaDe(10, false), aperturaDe(19, false), aperturaDe(24, false), aperturaDe(36, true), aperturaDe(14, true)], [60, 60, 69, 78, 78, 64]);
 assert.ok(!sacudida(0));
 for (let r = 0; r <= 0.25; r += 0.005) assert.ok(Math.abs(sacudida(r)) <= 0.125, 'la sacudida es pequeña');
 assert.deepEqual(deformacion(0, 0), [1, 1]);
@@ -100,7 +105,7 @@ assert.ok(Math.abs(variarTono(() => 0.5) - 1) < 1e-9 && Math.abs(variarTono(() =
 for (let i = 0; i < 100; i++) { const v = variarTono(); assert.ok(v >= 0.94 && v <= 1.06); }
 const queda = volumenMusica(true) / volumenMusica(false);
 assert.ok(queda >= 0.3 && queda <= 0.35, 'con voz la música queda entre 30 y 35 %');
-assert.equal(Object.keys(SFX).length, 20);
+assert.equal(Object.keys(SFX).length, 19); // sin el pedo desde la versión 24
 console.log('efectos: todo bien');
 
 // pasos y bucle de la música (versión 13)
@@ -130,9 +135,9 @@ import { alturaCamara, caidaRapida, DESLIZ, restoDesliz } from './logica.js';
 const tras = cuadros => { let a = 0; for (let i = 0; i < cuadros; i++) a = alturaCamara(a, 2.2, 1 / cuadros); return a; };
 assert.ok(Math.abs(tras(30) - tras(120)) < 1e-9 && Math.abs(tras(60) - 0.99) < 0.01);
 assert.ok(alturaCamara(0, 2.2, 1 / 60) < 0.15, 'un cambio brusco de piso no mueve la cámara de golpe');
-// encuadre a la altura de Homer con la cámara del juego: (0, 4.2, 6.2) mirando a (0, 1.2, -6), campo 62
-const inclinacion = Math.atan(3 / 12.2), medio = 31 * Math.PI / 180;
-const arriba = 4.2 + 6.2 * Math.tan(medio - inclinacion), abajo = 4.2 - 6.2 * Math.tan(medio + inclinacion);
+// encuadre a la altura de Homer con la cámara del juego: (0, 3.8, 6.2) mirando a (0, 1.2, -6), campo 60 (el más cerrado)
+const inclinacion = Math.atan(2.6 / 12.2), medio = 30 * Math.PI / 180;
+const arriba = 3.8 + 6.2 * Math.tan(medio - inclinacion), abajo = 3.8 - 6.2 * Math.tan(medio + inclinacion);
 const gravedad = 8 * 1.9 / 0.75 ** 2;
 for (const cuadros of [20, 30, 60, 144]) for (const [piso, alto] of [[0, 1.9], [2.2, 1.9], [0, 3.6], [2.2, 3.6], [0, 4.6]]) for (const picada of [false, true]) {
   const dt = 1 / cuadros;
@@ -170,3 +175,51 @@ console.log('control: todo bien');
   assert.deepEqual(resumenCuadros([...Array(29).fill(16), 80]), { fps: 55, peor: 80 });
   console.log('medidor: todo bien');
 }
+
+{
+  const { nitidez, vigilarFluidez, LENTOS_SEGUIDOS } = await import('./logica.js');
+  const { default: assert } = await import('node:assert/strict');
+  assert.equal(nitidez(3, false), 1.5);
+  assert.equal(nitidez(3, true), 1.25);
+  assert.equal(nitidez(1, true), 1, 'nunca sube por encima de la pantalla');
+  const jugar = (v, ms, segundos) => { let pide = false; for (let t = 0; t < segundos * 1000; t += ms) pide = vigilarFluidez(v, ms) || pide; return pide; };
+  const v = { tiempo: 0, cuadros: 0, lentos: 0 };
+  assert.equal(jugar(v, 16.7, 30), false, '60 fps: nunca');
+  assert.equal(jugar(v, 28, LENTOS_SEGUIDOS - 1.5), false, 'a 36 fps, pero poco rato');
+  assert.equal(jugar(v, 16.7, 1.5), false, 'un segundo bueno vuelve a empezar la cuenta');
+  assert.equal(jugar(v, 28, LENTOS_SEGUIDOS - 1.5), false);
+  assert.equal(jugar(v, 28, 3), true, 'lento sostenido');
+  const w = { tiempo: 0, cuadros: 0, lentos: 0 };
+  assert.equal(jugar(w, 400, 20), false, 'cuadros de pausa o carga no cuentan');
+  console.log('ahorro: todo bien');
+}
+
+{
+  const { estallidoDe, poderDeEstela, viento } = await import('./logica.js');
+  const { default: assert } = await import('node:assert/strict');
+  const normal = estallidoDe(false, false), ahorro = estallidoDe(true, false), calma = estallidoDe(false, true);
+  assert.ok(normal.particulas >= 35 && normal.particulas <= 50 && normal.destello);
+  assert.ok(normal.pausa >= 0.025 && normal.pausa <= 0.03);
+  assert.ok(ahorro.particulas < 25 && !ahorro.destello, 'ahorro: menos partículas y sin destello');
+  assert.ok(!calma.destello && calma.pausa === 0, 'reducir movimiento: sin destello ni pausa');
+  assert.equal(poderDeEstela({}), null);
+  assert.equal(poderDeEstela({ monster: 0, iman: 0 }), null, 'un poder gastado no pinta');
+  assert.equal(poderDeEstela({ empanada: 3 }), 'empanada', 'volando');
+  assert.equal(poderDeEstela({ iman: 2, verity: 1 }), 'verity');
+  assert.deepEqual([viento(0), viento(14), viento(19), viento(24), viento(36)], [0, 0, 0.5, 1, 1]);
+  console.log('estallidos y velocidad: todo bien');
+}
+
+// cuenta regresiva para revivir
+import { PLAZO_REVIVIR, restoRevivir } from './logica.js';
+assert.equal(PLAZO_REVIVIR, 5);
+assert.equal(restoRevivir(5, 1, false), 4);
+assert.equal(restoRevivir(5, 1, true), 5, 'bloqueada u oculta no corre');
+assert.equal(restoRevivir(0.02, 0.05, false), 0);
+console.log('revivir: todo bien');
+
+// el carro bajo se salta, pero se choca mientras se pase por encima de todo su largo
+import { cruza, ALTO_CARRO } from './logica.js';
+assert.ok(choca('carro', ALTO_CARRO - 0.01, true) && !choca('carro', ALTO_CARRO, false));
+assert.ok(cruza(3, 3.1, 2.8) && !cruza(3.6, 3.7, 2.8) && cruza(0.6, 0.7) && !cruza(0.8, 0.9));
+console.log('carro bajo: todo bien');

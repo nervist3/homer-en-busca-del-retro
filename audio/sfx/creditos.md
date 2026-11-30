@@ -4,7 +4,7 @@ Todos vienen de [Freesound](https://freesound.org) con licencia [Creative Common
 
 | Archivo | ID | Nombre | Autor | Licencia | Enlace |
 |---|---|---|---|---|---|
-| lane_switch | 582895 | Short Woosh 04.wav | ironcross32 | CC0 | https://freesound.org/people/ironcross32/sounds/582895/ |
+| lane_switch | 422495 | Swinging staff whoosh (low) 03.wav | Nightflame | CC0 | https://freesound.org/people/Nightflame/sounds/422495/ |
 | jump | 494797 | Jacket/Cloth Rustle 9 | brandondelehoy | CC0 | https://freesound.org/people/brandondelehoy/sounds/494797/ |
 | land | 422754 | Landing_Stone_2.wav | KieranKeegan | CC0 | https://freesound.org/people/KieranKeegan/sounds/422754/ |
 | slide | 405456 | Slide / Whoosh | Mountain_Man | CC0 | https://freesound.org/people/Mountain_Man/sounds/405456/ |

@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { peligros, elegirCarril, PASEO, MARGEN, MIRA_PASEO, tiroDe, SUELTA, FIN, panicoDe, POSE_BANA, BRAZOS, poseBana, conPose } from './bana.js';
+import { siguienteTramo, CALMA } from './tramos.js';
+
+const Z = -20, VISTA = 18, p = new Array(3);
+const bus = (carril, d, extra = {}) => ({ clase: 'obstaculo', tipo: 'bloque', carril, d, largo: 0, ...extra });
+// recorrido 0: un objeto con d = 30 tiene la trompa en z = -30 + 0.8, a unos 9 m de Bana
+assert.deepEqual(peligros([], 0, Z, VISTA, p), [Infinity, Infinity, Infinity]);
+assert.ok(peligros([bus(0, 30)], 0, Z, VISTA, p)[1] < 10 && p[0] === Infinity && p[2] === Infinity, 'bus delante');
+assert.equal(peligros([bus(0, 60)], 0, Z, VISTA, p)[1], Infinity, 'fuera de la vista');
+assert.equal(peligros([bus(0, 10)], 0, Z, VISTA, p)[1], Infinity, 'ya le pasó');
+assert.equal(peligros([bus(0, 20)], 0, Z, VISTA, p)[1], 0, 'lo tiene encima');
+assert.equal(peligros([bus(0, 30, { fuera: true }), { ...bus(1, 30), tipo: 'bajo' }, { ...bus(-1, 30), tipo: 'alto' }], 0, Z, VISTA, p).join(), [Infinity, Infinity, Infinity].join(), 'solo los vehículos');
+assert.ok(peligros([bus(1, 30, { desde: 0 })], 0, Z, VISTA, p)[1] < 10 && p[2] < 10, 'el que se cambia ocupa los dos');
+const movil = peligros([{ ...bus(-1, 20), tipo: 'movil', largo: 8 }], 0, Z, VISTA, p)[0], quieto = peligros([{ ...bus(-1, 30), tipo: 'largo', largo: 8 }], 0, Z, VISTA, p)[0];
+assert.ok(movil < quieto && movil > 0, 'a la misma distancia, el que viene en contra llega antes');
+// por la rampa se sube al techo: no estorba; sin rampa, sí
+const rampa = { clase: 'obstaculo', tipo: 'rampa', carril: 1, d: 24, largo: 6 }, largo = { clase: 'obstaculo', tipo: 'largo', carril: 1, d: 30, largo: 20 };
+assert.equal(peligros([rampa, largo], 0, Z, VISTA, p)[2], Infinity);
+assert.ok(peligros([largo], 0, Z, VISTA, p)[2] < VISTA);
+
+// elección
+const nunca = () => 1; // azar que nunca pasea
+assert.equal(elegirCarril([Infinity, Infinity, Infinity], 0, 0, nunca), 0, 'libre: se queda');
+assert.equal(elegirCarril([Infinity, 5, Infinity], 0, 0, () => 0.1), 1, 'empate: al azar');
+assert.equal(elegirCarril([Infinity, 5, Infinity], 0, 0, () => 0.9), -1);
+assert.equal(elegirCarril([Infinity, Infinity, 5], 1, 0, nunca), 0, 'al libre más cercano');
+assert.equal(elegirCarril([Infinity, 3, 5], 1, 0, nunca), -1, 'aunque esté lejos, mejor libre que ocupado');
+assert.equal(elegirCarril([2, 3, 5], 1, 0, nunca), 1, 'todos ocupados: no se cambia por poco');
+assert.equal(elegirCarril([2, 3 + MARGEN + 1, 1], 1, 0, nunca), 0, 'todos ocupados: al que deja más espacio');
+assert.equal(elegirCarril([Infinity, Infinity, Infinity], 0, PASEO - 0.1, () => 0), 0, 'no pasea antes de tiempo');
+assert.notEqual(elegirCarril([Infinity, Infinity, Infinity], 0, PASEO, () => 0), 0, 'pasea al vecino');
+assert.equal(elegirCarril([Infinity, Infinity, Infinity], 1, PASEO, () => 0), 0);
+assert.equal(elegirCarril([Infinity, 4, Infinity], -1, PASEO, () => 0), -1, 'no pasea hacia un ocupado ni salta al lejano');
+// mirando más allá de la vista (14 m): lo de más lejos no lo mueve, pero de paseo no va hacia ahí
+assert.equal(elegirCarril([20, 30, Infinity], 0, 0, nunca, 14), 0, 'más allá de la vista cuenta como libre');
+assert.equal(elegirCarril([20, Infinity, Infinity], 0, PASEO, () => 0, 14), 0, 'no pasea hacia lo que ya se ve venir');
+assert.equal(elegirCarril([20, 5, Infinity], 0, 0, nunca, 14), 1, 'entre dos libres, el despejado de verdad');
+// al azar: nunca uno ocupado si hay uno libre
+let semilla = 7;
+const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647);
+const valores = [0, 3, 9, 17, Infinity];
+for (let i = 0; i < 5000; i++) {
+  const pel = [0, 1, 2].map(() => valores[Math.floor(azar() * valores.length)]), actual = Math.floor(azar() * 3) - 1;
+  const c = elegirCarril(pel, actual, azar() * 6, azar);
+  if (pel.includes(Infinity)) assert.equal(pel[c + 1], Infinity, `ocupado con uno libre: ${pel} ${actual} → ${c}`);
+}
+
+// carreras simuladas con los tramos de verdad: Bana nunca se queda en un carril con un vehículo encima si
+// había uno libre, y no cambia de carril en cuadros seguidos (sin nervios)
+for (let carrera = 0; carrera < 30; carrera++) {
+  const c = { nivel: 1 + (carrera % 3), tramos: 0, siguiente: CALMA, duros: 0, malta: Infinity }, objetos = [];
+  let recorrido = 0, carril = 0, quietoT = 0, ultimo = -1, cambios = 0;
+  const dt = 1 / 60, vel = 16 + carrera;
+  for (let cuadro = 0; cuadro < 60 * 40; cuadro++) {
+    recorrido += vel * dt;
+    while (c.siguiente - recorrido < 95) {
+      const t = siguienteTramo(c, azar);
+      for (const o of t.objetos) objetos.push({ ...o, d: c.siguiente + o.d });
+      c.tramos++;
+      c.siguiente += t.largo + Math.max(12, vel * 0.75);
+    }
+    const vista = Math.max(14, vel * 0.9), libre = x => x >= vista; // como en juego.js
+    peligros(objetos, recorrido, Z, vista + MIRA_PASEO, p);
+    const nuevo = elegirCarril(p, carril, quietoT, azar, vista);
+    if (p.some(libre)) assert.ok(libre(p[nuevo + 1]), 'eligió un carril ocupado');
+    if (nuevo !== carril) {
+      assert.ok(cuadro - ultimo > 1, 'cambios en cuadros seguidos');
+      ultimo = cuadro; cambios++; quietoT = 0; carril = nuevo;
+    } else quietoT += dt;
+    // con el carril ya elegido libre, el vehículo que lo alcanzaría no llega en el siguiente cuadro
+    if (!libre(p[carril + 1])) assert.ok(!p.some(libre));
+  }
+  assert.ok(cambios > 3 && cambios < 40 * 3, `cambios razonables: ${cambios}`);
+}
+
+// lanzamiento
+const s = {};
+assert.equal(tiroDe(-0.1, s).peso, 0);
+assert.equal(tiroDe(FIN, s).peso, 0);
+tiroDe(SUELTA * 0.5, s);
+assert.ok(s.cargar > 0.9 && s.soltar === 0 && s.peso > 0.9, 'antes de soltar: lo sostiene en alto');
+tiroDe(SUELTA + 0.05, s);
+assert.ok(s.soltar > 0.5 && s.peso > 0.5, 'recién suelto: latigazo');
+let antes = -1;
+for (let t = 0; t < FIN; t += 0.01) {
+  tiroDe(t, s);
+  for (const v of [s.cargar, s.soltar, s.peso]) assert.ok(v >= 0 && v <= 1);
+  assert.ok(s.reloj >= antes, 'la animación no va hacia atrás');
+  antes = s.reloj;
+}
+
+// poses
+const HUESOS = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm',
+  'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
+for (const [hueso, eje] of [...POSE_BANA, ...Object.values(BRAZOS).flat()]) assert.ok(HUESOS.includes(hueso) && [0, 1, 2].includes(eje), `${hueso} ${eje}`);
+const a = new Float32Array(POSE_BANA.length), cero = { atras: 0, cargar: 0, soltar: 0, panico: 0 };
+assert.equal(poseBana(a, cero, 1), a);
+assert.ok(a.every(v => v === 0) && !conPose(cero), 'sin pesos no hay pose');
+assert.ok(conPose({ ...cero, panico: 0.5 }));
+poseBana(a, { ...cero, atras: 1 }, 0);
+const cabeza = POSE_BANA.findIndex(f => f[0] === 'Head' && f[1] === 1);
+assert.ok(a[cabeza] > 0.5, 'mirar atrás gira la cabeza de verdad');
+assert.equal(panicoDe(5, 5), 0);
+assert.equal(panicoDe(4, 5), 0);
+assert.equal(panicoDe(3, 5), 1);
+console.log('bana: todo bien');

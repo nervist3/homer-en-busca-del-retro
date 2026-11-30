@@ -10,13 +10,14 @@ const grupo = (...hijos) => { const g = new THREE.Group(); g.add(...hijos); retu
 const VALLAS = [
   ['HOMER, ¿ESE PELO ES RETRO?', '#e0392f', '#fff'], ['67', '#0b6b3a', '#fff'], ['SÉ EL MAYOR RETROLAZO', '#1d4ed8', '#ffd21e'],
   ['EMPANADAS DE CARAOTA', '#ffb703', '#3a1d00'], ['NO DISPAREN, SOY ESTÚPIDO', '#6d28d9', '#fff'], ['SE BUSCAN: PIKS Y GANDA', '#f4efe2', '#b11'],
+  ['BANA, SUELTA A GANDA', '#111', '#ffd21e'], ['URBE: CLASES NOCTURNAS', '#0b1a4a', '#3dfcff'],
 ];
 
 export function poblar(grupos, poner, letrero) {
   const animados = []; // funciones (segundos transcurridos)
-  const [urbe, puente, paseo] = grupos;
+  const [puente, paseo, casco, urbe] = grupos; // urbe: la de noche
 
-  // vallas publicitarias a los lados, repartidas entre los tres lugares
+  // vallas publicitarias a los lados, dos por lugar
   const valla = ([texto, fondo, color], lado) => {
     const cartel = letrero(texto, 3.4, texto.length < 4 ? 2.2 : 1.1, { fondo, color, tam: texto.length < 4 ? 0.85 : 0.5 });
     cartel.position.y = 4.4;
@@ -45,7 +46,7 @@ export function poblar(grupos, poner, letrero) {
   animados.push(t => pelicanos.position.set(28 - ((t * 2.6) % 56), 8.6, -34));
 
   // gente que mira pasar la carrera y brinca
-  for (const [g, x] of [[urbe, 4.75], [paseo, 4.65]]) for (const i of reparto(6)) {
+  for (const [g, x] of [[paseo, 4.65], [casco, 4.95]]) for (const i of reparto(6)) { // de noche el campus está vacío
     const lado = i % 2 ? 1 : -1;
     const quien = modelo(i % 3 ? 'persona' : 'velo', { alto: 1.75 });
     quien.rotation.y = -lado * 0.8;
@@ -55,7 +56,7 @@ export function poblar(grupos, poner, letrero) {
   }
 
   grupos.forEach((g, k) => {
-    if (g === puente) return;
+    if (g === puente || g === urbe) return; // en el lago van los pelícanos; de noche no hay bandadas
     const bandada = new THREE.Group();
     for (const i of reparto(6)) {
       const izquierda = new THREE.Mesh(ala, plumas), derecha = new THREE.Mesh(ala, plumas);
@@ -69,7 +70,7 @@ export function poblar(grupos, poner, letrero) {
     animados.push(t => bandada.position.set(((t * 2.2 + k * 17) % 70) - 35, 10.5 + Math.sin(t * 0.8) * 0.6, -42));
   });
 
-  // banderas de Venezuela que ondean, en URBE y en el Paseo
+  // banderas de Venezuela que ondean, en el Paseo y el Casco (de noche no se verían)
   const bandera = () => {
     const g = new THREE.Group();
     g.add(pieza('asta2', () => [B(0xd9dde3, 0.1, 5.6, 0.1, 0, 2.8)]));
@@ -82,7 +83,7 @@ export function poblar(grupos, poner, letrero) {
     animados.push(t => franjas.forEach((f, i) => { f.position.z = Math.sin(t * 6 - i * 0.9) * 0.05 * (i + 1); f.position.y = 5.05 + Math.sin(t * 5 - i) * 0.02 * i; }));
     return g;
   };
-  for (const g of [urbe, paseo]) for (const i of reparto(3)) poner(g, bandera(), (i % 2 ? 1 : -1) * 4.7, -8 - i * 40);
+  for (const g of [paseo, casco]) for (const i of reparto(3)) poner(g, bandera(), (i % 2 ? 1 : -1) * 4.7, -8 - i * 40);
 
   // URBE: pérgolas que cruzan la caminería
   const pergola = () => pieza('pergola', () => [

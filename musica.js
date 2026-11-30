@@ -63,6 +63,8 @@ function seguir(m, archivo) {
 }
 // tema: 'menu', 'partida1', 'partida2', 'verity' o null para silencio
 export function musica(tema, velocidad = 1) {
+  // se pide en cada cuadro: si nada cambió no hay nada que hacer (arrancar() tampoco haría nada)
+  if (tema === pedido && velocidad === ritmo && (archivos.musica?.[tema] ?? null) === puesto) return;
   pedido = tema;
   ritmo = velocidad;
   if (fuente?.mediaElement) fuente.mediaElement.playbackRate = velocidad;

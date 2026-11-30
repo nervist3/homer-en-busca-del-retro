@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { tramo, contacto, NOMBRES_TRAMOS, disponibles, TECHO, RAMPA, CALMA, calentamiento, arcoZapatos } from './tramos.js';
-import { velocidadDe } from './logica.js';
+import { TECHO_CAVA, tramo, contacto, NOMBRES_TRAMOS, disponibles, TECHO, RAMPA, CALMA, calentamiento, arcoZapatos } from './tramos.js';
+import { velocidadDe, ALTURA_SALTO } from './logica.js';
 
 // contacto con vehículos y rampas
 const bus = { tipo: 'largo', largo: 18 }, rampa = { tipo: 'rampa', largo: RAMPA };
@@ -9,6 +9,12 @@ assert.equal(contacto(bus, -0.4, -0.7, 0), 'frente');
 assert.equal(contacto(bus, 5, 4.7, 0), 'lado');
 assert.deepEqual(contacto(bus, 5, 4.7, TECHO), { apoyo: TECHO });
 assert.equal(contacto(bus, 19, 18.6, 0), null, 'ya pasó');
+// el camión cava, más alto: desde el techo de un bus hay que brincar; su rampa sube hasta su techo
+const cava = { tipo: 'largo', largo: 14, alto: TECHO_CAVA };
+assert.equal(contacto(cava, 0.2, -0.6, TECHO), 'frente', 'de bus a cava sin brincar');
+assert.deepEqual(contacto(cava, 0.2, -0.6, TECHO_CAVA - 0.3), { apoyo: TECHO_CAVA });
+assert.deepEqual(contacto({ tipo: 'rampa', largo: RAMPA, alto: TECHO_CAVA }, 3, 2.7, 1.3), { apoyo: TECHO_CAVA / 2 });
+assert.ok(TECHO_CAVA - 0.4 > ALTURA_SALTO && TECHO + ALTURA_SALTO > TECHO_CAVA, 'del piso no se llega; de un techo sí');
 assert.deepEqual(contacto(rampa, 0, -0.3, 0), { apoyo: 0 });
 assert.deepEqual(contacto(rampa, 3, 2.7, 1.0), { apoyo: TECHO / 2 });
 // subiendo nunca choca, ni despacio ni a la velocidad más alta (cuadros de hasta 2 unidades)
@@ -93,3 +99,70 @@ assert.ok(alto.length === 9 && alto.every(c => c.clase === 'chapa' && c.carril =
 assert.deepEqual([alto[0].d, alto[8].d], [100, 124]);
 assert.ok(Math.abs(alto[4].y - 4.4) < 1e-9 && Math.abs(alto[0].y - 0.8) < 1e-9 && Math.abs(alto[8].y - 0.8) < 1e-9);
 console.log('arco de zapatos: todo bien');
+
+// lo que se prepara al cargar cubre todo vehículo largo que sale en carreras al azar
+import { vehiculos, claveVehiculo } from './tramos.js';
+const preparados = new Set(vehiculos().map(([tipo, largo, alto]) => claveVehiculo({ tipo, largo, alto })));
+for (let s = 0; s < 300; s++) {
+  const c = { nivel: 1 + (s % 3), tramos: s % 30, ultimo: '', reservado: undefined, duros: 0 };
+  for (const o of siguienteTramo(c).objetos) if (o.tipo === 'largo' || o.tipo === 'movil') assert.ok(preparados.has(claveVehiculo(o)), `${claveVehiculo(o)} sin preparar`);
+}
+console.log('vehículos preparados: todo bien');
+
+// el bus que cambia de carril: va al vecino, siempre queda un carril libre y nunca pisa el reservado
+for (let s = 1; s <= 2000; s++) {
+  const reservado = [undefined, -1, 0, 1][s % 4], { objetos } = tramo(1 + (s % 3), fijo(s * 6151), reservado, 'intruso');
+  const bus = objetos.find(o => o.desde !== undefined);
+  assert.ok(reservado === undefined || objetos.every(o => o.carril !== reservado && o.desde !== reservado));
+  if (reservado === undefined) assert.ok(bus);
+  if (!bus) continue;
+  assert.ok(bus.tipo === 'bloque' && Math.abs(bus.carril - bus.desde) === 1);
+  const libre = -bus.carril - bus.desde; // los tres carriles suman 0
+  assert.ok([-1, 0, 1].includes(libre) && objetos.every(o => o.clase !== 'obstaculo' || (o.carril !== libre && o.desde !== libre)));
+}
+console.log('bus que cambia de carril: todo bien');
+
+// la Malta: rara y solo en sitios de riesgo
+import { MALTA_DESDE, MALTA_CADA, aLimpiar, RADIO_REVIVIR } from './tramos.js';
+import { METROS_POR_NIVEL, NIVELES } from './logica.js';
+assert.ok(NOMBRES_TRAMOS.every(n => tramo(3, fijo(5), undefined, n).objetos.every(o => o.clase !== 'malta')), 'sin turno no hay Malta');
+let total = 0, enZona = 0;
+for (let s = 1; s <= 600; s++) {
+  const c = { nivel: 1, tramos: 0, ultimo: '', reservado: undefined, duros: 0, siguiente: CALMA, malta: MALTA_DESDE }, azar = fijo(s * 7919);
+  let anterior = -Infinity;
+  while (c.siguiente < 12000) {
+    c.nivel = Math.min(NIVELES.length, 1 + Math.floor(c.siguiente / METROS_POR_NIVEL));
+    const reservado = c.reservado, t = siguienteTramo(c, azar), maltas = t.objetos.filter(o => o.clase === 'malta');
+    assert.ok(maltas.length <= 1);
+    for (const m of maltas) {
+      total++;
+      assert.ok(c.siguiente >= MALTA_DESDE && c.siguiente - anterior >= MALTA_CADA, 'demasiado seguida');
+      assert.notEqual(m.carril, reservado);
+      anterior = c.siguiente;
+      if (t.nombre === 'cafeteras') { // en medio de las cafeteras de la persecución final
+        enZona++;
+        assert.ok(c.siguiente >= NIVELES.length * METROS_POR_NIVEL);
+        const filas = t.objetos.filter(o => o.cafetera);
+        assert.ok(filas.length === 6 && filas.some(o => o.d < m.d) && filas.some(o => o.d > m.d));
+      } else { // sobre el techo de un vehículo, en un tramo con rampa
+        assert.ok(m.y > TECHO && t.objetos.some(o => o.tipo === 'rampa'), t.nombre);
+        assert.ok(t.objetos.some(o => o.tipo === 'largo' && o.carril === m.carril && m.d > o.d && m.d < o.d + o.largo), `${t.nombre} sin techo`);
+      }
+    }
+    c.tramos++;
+    c.siguiente += t.largo + 18;
+  }
+}
+const cada = 600 * 12000 / total;
+assert.ok(enZona > 0 && cada > 2500 && cada < 6000, `una cada ${cada} m`);
+console.log(`Malta: todo bien (una cada ${Math.round(cada)} m; ${enZona} de ${total} en cafeteras)`);
+
+// la espuma al revivir
+const cosa = (tipo, d, largo = 0, carril = 0, clase = 'obstaculo') => ({ clase, tipo, d, largo, carril });
+const lejos = cosa('bajo', 100 + RADIO_REVIVIR + 1), atras = cosa('bajo', 100 - RADIO_REVIVIR - 1), borde = cosa('alto', 100 + RADIO_REVIVIR),
+  encima = cosa('largo', 60, 20, 1), rampaCerca = cosa('rampa', 128, RAMPA, -1), suBus = cosa('largo', 128 + RAMPA, 20, -1),
+  suMalta = cosa('malta', 150, 0, -1, 'malta'), maltaLejos = cosa('malta', 180, 0, 0, 'malta'), moneda = cosa(undefined, 105, 0, 0, 'chapa'),
+  contra = cosa('movil', 125, 8), poder = cosa('iman', 105, 0, 0, 'poder');
+assert.deepEqual(new Set(aLimpiar([lejos, atras, borde, encima, rampaCerca, suBus, suMalta, maltaLejos, moneda, contra, poder], 100)),
+  new Set([borde, encima, rampaCerca, suBus, suMalta]));
+console.log('espuma: todo bien');

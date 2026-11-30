@@ -11,8 +11,9 @@ export const PALABRAS = ['RETRO', 'HOMER', 'PIKS', 'GANDA', 'URBE'];
 export const MAXIMO = 10; // multiplicador tope
 export const TABLAS_DE_REGALO = 3;
 
+const grupos = {}; // se consulta en cada cuadro de la carrera: se arma una vez por grupo (nadie lo modifica)
 export function conjunto(n) {
-  return [0, 1, 2].map(i => {
+  return grupos[n] ??= [0, 1, 2].map(i => {
     const m = MISIONES[(n * 3 + i) % MISIONES.length];
     return { ...m, meta: Math.round(m.base * (1 + Math.floor(n / 2) * 0.5)) };
   });
@@ -33,6 +34,34 @@ export const DISENOS = [
   { id: 'neon', nombre: 'Neón', precio: 1200, fondo: '#17102e', borde: '#ff3fb4', tinta: '#3dfcff' },
   { id: 'oro', nombre: 'De oro', precio: 2500, fondo: '#f4c230', borde: '#8a5a00', tinta: '#4a2f00' },
 ];
+// apariencias de la empanada voladora (versión 31): tiñen el mismo modelo. tinte null = la de siempre; brillo = luz propia
+export const EMPANADAS = [
+  { id: 'clasica', nombre: 'Dorada de siempre', precio: 0, tinte: null },
+  { id: 'chamuscada', nombre: 'Chamuscada', precio: 400, tinte: '#7a4a2a' },
+  { id: 'queso', nombre: 'Queso amarillo', precio: 700, tinte: '#ffe34d' },
+  { id: 'neon', nombre: 'Neón', precio: 1500, tinte: '#ff6fd0', brillo: '#7a0f55' },
+  { id: 'oro', nombre: 'De oro', precio: 3000, tinte: '#ffcf3a', brillo: '#5a3a00' },
+];
+const compradas = (lista, guardadas) => lista.filter(d => !d.precio || (Array.isArray(guardadas) && guardadas.includes(d.id))).map(d => d.id);
+
+// tabla de récords en el teléfono (versión 31): las 10 mejores partidas
+export const TOPE_RECORDS = 10;
+const ordenRecords = (a, b) => b.puntos - a.puntos || b.tokens - a.tokens;
+const leerRecord = r => ({
+  puntos: entero(r?.puntos), metros: entero(r?.metros), infinito: entero(r?.infinito), tokens: entero(r?.tokens),
+  fecha: typeof r?.fecha === 'string' && Number.isFinite(Date.parse(r.fecha)) ? r.fecha : '',
+});
+const leerRecords = lista => (Array.isArray(lista) ? lista : []).filter(r => r && typeof r === 'object')
+  .map(leerRecord).filter(r => r.puntos > 0).sort(ordenRecords).slice(0, TOPE_RECORDS);
+// anota la partida; devuelve su puesto (1 a 10), o 0 si no entra
+export function anotarRecord(metas, partida) {
+  const r = leerRecord(partida);
+  if (!r.puntos) return 0;
+  metas.records.push(r);
+  metas.records.sort(ordenRecords); // estable: en empate queda delante la más vieja
+  metas.records.length = Math.min(metas.records.length, TOPE_RECORDS);
+  return metas.records.indexOf(r) + 1;
+}
 
 // evento semanal: la semana (de lunes a domingo, fecha local) decide el reto
 export const EVENTOS = [
@@ -57,19 +86,25 @@ export function leerMetas(texto, hoy = fechaDe()) {
   let g;
   try { g = JSON.parse(texto); } catch { /* dato dañado: se empieza de cero */ }
   const letras = g?.reto?.fecha === hoy ? Math.min(palabraDe(hoy).length, entero(g.reto.letras)) : 0;
-  const disenos = DISENOS.filter(d => !d.precio || (Array.isArray(g?.disenos) && g.disenos.includes(d.id))).map(d => d.id);
+  const disenos = compradas(DISENOS, g?.disenos), empanadas = compradas(EMPANADAS, g?.empanadas);
   return {
     conjunto: entero(g?.conjunto),
     progreso: [0, 1, 2].map(i => entero(g?.progreso?.[i])),
     reto: { fecha: hoy, letras },
     tablas: entero(g?.tablas, TABLAS_DE_REGALO),
     ventajas: entero(g?.ventajas, 1),
+    maltas: entero(g?.maltas),
     diario: { fecha: Number.isFinite(Date.parse(g?.diario?.fecha)) ? g.diario.fecha : '', racha: entero(g?.diario?.racha) },
     logros: LOGROS.map(l => l.id).filter(id => Array.isArray(g?.logros) && g.logros.includes(id)),
     disenos,
     diseno: disenos.includes(g?.diseno) ? g.diseno : DISENOS[0].id,
     estadisticas: Object.fromEntries(['partidas', 'metros', 'chapas', 'mejorMetros'].map(k => [k, entero(g?.estadisticas?.[k])])),
     evento: leerEvento(g?.evento, hoy),
+    // Modo Infinito (versión 29): más metros pasado Bana, mejor puntuación total de esas partidas y Tokens Pirata tocados
+    infinito: Object.fromEntries(['metros', 'puntos', 'tokens'].map(k => [k, entero(g?.infinito?.[k])])),
+    empanadas,
+    empanada: empanadas.includes(g?.empanada) ? g.empanada : EMPANADAS[0].id,
+    records: leerRecords(g?.records),
   };
 }
 // Suma avance a las misiones. Devuelve los textos recién cumplidos y si se completó el grupo.
@@ -97,7 +132,15 @@ export function abrirCaja(azar = Math.random) {
   if (x < 0.9) return { tablas: 0, chapas: 50 + Math.floor(azar() * 6) * 25 };
   return { tablas: 2, chapas: 300 };
 }
-export const costoRevivir = veces => 200 * 2 ** veces;
+// solo se revive con Maltas: 1, 2, 4… según las veces que ya revivió en la partida
+export const costoRevivir = veces => 2 ** veces;
+export const PRECIO_MALTA = 67000;
+// devuelve el nuevo saldo de chapas, o null si no alcanza
+export function comprarMalta(metas, chapas) {
+  if (!(chapas >= PRECIO_MALTA)) return null;
+  metas.maltas++;
+  return chapas - PRECIO_MALTA;
+}
 
 // premio por entrar cada día; la racha crece si son días seguidos (el día 7 trae tabla y ventaja)
 export const DIARIO = [50, 100, 150, 200, 300, 400, 500];
@@ -119,22 +162,27 @@ export const LOGROS = [
   { id: 'combo', premio: 150, nombre: 'Por un pelito', detalle: 'Raspa 5 veces seguidas' },
   { id: 'salvado', premio: 100, nombre: '67', detalle: 'Que la tabla te salve de un choque' },
   { id: 'trampolin', premio: 100, nombre: 'Saltimbanqui', detalle: 'Rebota en un trampolín' },
-  { id: 'piks', premio: 200, nombre: 'Piks a salvo', detalle: 'Llega al Puente sobre el Lago' },
-  { id: 'ganda', premio: 300, nombre: 'Ganda a salvo', detalle: 'Llega al Paseo de La Chinita' },
+  { id: 'piks', premio: 200, nombre: 'Piks a salvo', detalle: 'Llega al Paseo de La Chinita' },
+  { id: 'casco', premio: 250, nombre: 'Por la Curva de Molina', detalle: 'Llega al Casco Central' },
+  { id: 'ganda', premio: 300, nombre: 'Ganda a salvo', detalle: 'Llega a URBE de noche' },
   { id: 'bana', premio: 1000, nombre: 'El mayor retrolazo', detalle: 'Alcanza a Bana' },
+  { id: 'token', premio: 6700, nombre: 'Token Pirata', detalle: 'Toca el Token Pirata en el Modo Infinito' },
 ];
-// compra el diseño (si falta) y lo pone en uso; devuelve el nuevo saldo, o null si no se puede
-export function elegirDiseno(metas, chapas, id) {
-  const diseno = DISENOS.find(d => d.id === id);
-  if (!diseno) return null;
-  if (!metas.disenos.includes(id)) {
-    if (chapas < diseno.precio) return null;
-    chapas -= diseno.precio;
-    metas.disenos.push(id);
+// compra la apariencia (si falta) y la pone en uso; devuelve el nuevo saldo, o null si no se puede.
+// clave: 'diseno' (tabla 67) o 'empanada'; lo comprado va en metas[clave + 's']
+function elegirDe(lista, clave, metas, chapas, id) {
+  const cosa = lista.find(d => d.id === id), tengo = metas[`${clave}s`];
+  if (!cosa) return null;
+  if (!tengo.includes(id)) {
+    if (!(chapas >= cosa.precio)) return null;
+    chapas -= cosa.precio;
+    tengo.push(id);
   }
-  metas.diseno = id;
+  metas[clave] = id;
   return chapas;
 }
+export const elegirDiseno = (metas, chapas, id) => elegirDe(DISENOS, 'diseno', metas, chapas, id);
+export const elegirEmpanada = (metas, chapas, id) => elegirDe(EMPANADAS, 'empanada', metas, chapas, id);
 
 // suma avance al evento de la semana; true solo cuando se acaba de cumplir
 export function avanzarEvento(metas, id, cantidad) {
@@ -158,6 +206,13 @@ export function anotarPartida(metas, { metros, chapas }) {
   s.chapas += chapas;
   s.mejorMetros = Math.max(s.mejorMetros, m);
   return avanzarEvento(metas, 'metros', m);
+}
+
+// guarda lo mejor de una partida que llegó al Modo Infinito (los tokens se suman al tocarlos)
+export function anotarInfinito(metas, { metros, puntos }) {
+  const r = metas.infinito;
+  r.metros = Math.max(r.metros, Math.floor(metros));
+  r.puntos = Math.max(r.puntos, Math.floor(puntos));
 }
 
 // marca el logro y lo devuelve; null si ya estaba

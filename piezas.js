@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { modelo } from './modelos3d.js';
+import { ejesDe } from './ruedas.js';
+import { TECHO_CAVA, CARRO } from './tramos.js';
 
 const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
-function pintar(g, color, x, y, z, [rx, ry, rz] = [0, 0, 0]) {
+export function pintar(g, color, x, y, z, [rx, ry, rz] = [0, 0, 0]) {
   const geo = g.index ? g.toNonIndexed() : g;
   geo.deleteAttribute('uv');
   geo.rotateZ(rz).rotateX(rx).rotateY(ry).translate(x, y, z);
@@ -73,17 +75,91 @@ export const trampolin = () => pieza('trampolin', () => [
 // valla: se pasa deslizando (el travesaño de abajo queda por encima de quien va agachado)
 export const valla = () => modelo('valla', { ancho: 1.95, alto: 3.4, largo: 0.5 });
 
-// vehículo suelto: se esquiva cambiando de carril. El frente mira a Homer
-const SUELTOS = ['camioneta_azul', 'camioneta_verde', 'bus_claro'];
-export const buseta = i => grupo(en(modelo(SUELTOS[i], { ancho: 1.8, alto: i === 2 ? 2.4 : 2.1, largo: 2.2, giro: [0, PI / 2, 0] }), 0, 0, -0.3), faros(0.83));
+// vehículo suelto: se esquiva cambiando de carril. El frente mira a Homer y queda en z = 0.8 (ahí van los faros)
+// [modelo, ancho, alto, largo, giro]; el carrito de perros calientes muestra su costado (con la rueda) y no lleva faros
+const SUELTOS = [['camioneta_azul', 1.8, 2.1, 2.2], ['camioneta_verde', 1.8, 2.1, 2.2], ['bus_claro', 1.8, 2.4, 2.2],
+  ['porpuesto', 1.8, 2.3, 2.6], ['carrito', 1.5, 2.0, 1.1, 0]];
+export const BUSETAS = SUELTOS.length;
+const medidasSuelto = i => ({ ancho: SUELTOS[i][1], alto: SUELTOS[i][2], largo: SUELTOS[i][3], giro: [0, SUELTOS[i][4] ?? PI / 2, 0] });
+export const buseta = i => {
+  const g = grupo(en(modelo(SUELTOS[i][0], medidasSuelto(i)), 0, 0, 0.8 - SUELTOS[i][3] / 2));
+  if (SUELTOS[i][0] !== 'carrito') g.add(faros(0.83));
+  return g;
+};
+// carro particular bajo (se salta): va de z = 0 a z = -CARRO, con los faros más abajo
+export const carro = () => {
+  const luces = faros(0.03);
+  luces.position.y = -0.22;
+  luces.scale.set(0.9, 1, 1);
+  return grupo(en(modelo('carro', { ancho: 1.7, alto: 1.1, largo: CARRO, giro: [0, PI / 2, 0] }), 0, 0, -CARRO / 2), luces);
+};
+
+// ruedas de código encima de las del modelo (que van pegadas): una sola malla por eje, que gira.
+// El rin lleva una barra y una marca para que el giro se note sin parecer que va al revés
+function ejes(nombre, medidas, z) {
+  return ejesDe(nombre, medidas).map(e => {
+    const x = e.x.toFixed(3), eje = pieza(`eje${x}`, () => [-1, 1].flatMap(s => {
+      const disco = (color, r, grosor, afuera) => C(color, r, r, grosor, s * (+x + afuera), 0, 0, 14, [0, 0, PI / 2]);
+      return [disco(0x17171a, 1, 0.09, -0.015), disco(0xb9c0c9, 0.6, 0.02, 0.032),
+        B(0x2a2d33, 0.012, 1.05, 0.22, s * (+x + 0.046)), B(0x2a2d33, 0.012, 0.22, 0.22, s * (+x + 0.046), 0, 0.38)];
+    }));
+    eje.userData.radio = e;
+    const soporte = en(grupo(eje), 0, e.y, z + e.z);
+    soporte.scale.set(1, e.ry, e.rz);
+    return soporte;
+  });
+}
+const conEjes = (g, soportes) => { g.add(...soportes); g.userData.ejes = soportes.map(s => s.children[0]); return g; };
+
+// luz de cruce: un halo naranja que no depende de la luz del escenario
+let materialCruce, geometriaCruce;
+function luzCruce() {
+  if (!materialCruce) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const d = c.getContext('2d'), g = d.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, '#fff0c0'); g.addColorStop(0.2, '#ffa200'); g.addColorStop(0.45, '#ff7a00dd'); g.addColorStop(1, '#ff6a0000');
+    d.fillStyle = g; d.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    materialCruce = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+    geometriaCruce = new THREE.PlaneGeometry(0.9, 0.9);
+  }
+  return new THREE.Mesh(geometriaCruce, materialCruce);
+}
+// bus suelto que cambia de carril hacia `sentido` (-1 o 1): la carrocería se inclina y las ruedas no
+export function busCruza(sentido) {
+  const luz = en(luzCruce(), sentido * 0.72, 1, 0.9), cuerpo = grupo(...buseta(2).children, luz);
+  luz.visible = false;
+  const g = conEjes(grupo(cuerpo), ejes(SUELTOS[2][0], medidasSuelto(2), -0.3));
+  Object.assign(g.userData, { cuerpo, luz });
+  return g;
+}
 
 // fila de busetas pegadas: se corre por encima de sus techos (2.2). La primera empieza en z = 0
 const BUSES = ['bus_verde', 'bus_rojo', 'bus_claro'];
-export const larga = (i, largo) => {
+export const larga = (i, largo, rodante = false) => {
   const n = Math.max(2, Math.round(largo / 5)), tramo = largo / n;
-  return grupo(faros(0.02), ...Array.from({ length: n }, (_, k) =>
-    en(modelo(BUSES[i], { ancho: 1.82, alto: 2.28, largo: tramo - 0.08, giro: [0, PI / 2, 0] }), 0, 0, -tramo * (k + 0.5))));
+  const medidas = { ancho: 1.82, alto: 2.28, largo: tramo - 0.08, giro: [0, PI / 2, 0] };
+  const centros = Array.from({ length: n }, (_, k) => -tramo * (k + 0.5));
+  const g = grupo(faros(0.02), ...centros.map(z => en(modelo(BUSES[i], medidas), 0, 0, z)));
+  return rodante ? conEjes(g, centros.flatMap(z => ejes(BUSES[i], medidas, z))) : g;
 };
+// fila de camiones cava (techo a TECHO_CAVA): la puerta de atrás mira a Homer, así la rampa llega a la caja
+export const cava = largo => {
+  const n = Math.max(1, Math.round(largo / 7)), tramo = largo / n;
+  const medidas = { ancho: 1.9, alto: TECHO_CAVA, largo: tramo - 0.1, giro: [0, -PI / 2, 0] };
+  return grupo(...Array.from({ length: n }, (_, k) => en(modelo('cava', medidas), 0, 0, -tramo * (k + 0.5))));
+};
+// charco en el asfalto (solo adorno): oscuro, brillante y un poco transparente
+const materialCharco = new THREE.MeshPhongMaterial({ color: 0x2f3c4c, specular: 0xcfe2ff, shininess: 140, transparent: true, opacity: 0.72,
+  depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+let geometriaCharco;
+export function charco() {
+  geometriaCharco ??= mergeGeometries([new THREE.CircleGeometry(0.7, 12), new THREE.CircleGeometry(0.45, 10).translate(0.55, 0.35, 0)])
+    .rotateX(-PI / 2).scale(1, 1, 1.5);
+  return new THREE.Mesh(geometriaCharco, materialCharco);
+}
 // rampa: sube de 0 a 2.2 en 6 unidades hacia el fondo (amarilla para que se lea a la primera)
 export const rampa = () => pieza('rampa', () => {
   const largo = Math.hypot(6, 2.2), angulo = Math.atan2(2.2, 6);
@@ -127,6 +203,50 @@ function anilla() {
   return g;
 }
 export const chapa = () => pieza('chapa', () => [anilla()], materialChapa);
+
+// la Malta: botella marrón con tapa metálica, etiqueta pintada y halo. Todo se arma una sola vez
+let malteria;
+function prepararMalta() {
+  const lienzo = (w, h, dibujar) => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    dibujar(c.getContext('2d'));
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const etiqueta = lienzo(256, 64, d => {
+    d.fillStyle = '#ffd21e'; d.fillRect(0, 0, 256, 64);
+    d.fillStyle = '#d8322a'; d.fillRect(0, 8, 256, 48);
+    d.fillStyle = '#fff'; d.font = '900 30px system-ui, sans-serif'; d.textAlign = 'center'; d.textBaseline = 'middle';
+    for (const x of [64, 192]) d.fillText('MALTA', x, 34, 112); // dos veces: se lee por cualquier lado
+  });
+  const halo = lienzo(64, 64, d => {
+    const g = d.createRadialGradient(32, 32, 4, 32, 32, 32);
+    g.addColorStop(0, '#ffe9a0cc'); g.addColorStop(0.5, '#ffb30066'); g.addColorStop(1, '#ff990000');
+    d.fillStyle = g; d.fillRect(0, 0, 64, 64);
+  });
+  return {
+    vidrio: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0xffe0b0, emissive: 0x3a1600 }),
+    banda: new THREE.CylinderGeometry(0.268, 0.268, 0.34, 16, 1, true),
+    papel: new THREE.MeshBasicMaterial({ map: etiqueta }),
+    plano: new THREE.PlaneGeometry(1.8, 1.8),
+    luz: new THREE.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+  };
+}
+export function malta() {
+  malteria ??= prepararMalta();
+  const perfil = [[0, -0.6], [0.23, -0.6], [0.26, -0.55], [0.26, 0.1], [0.22, 0.2], [0.11, 0.35], [0.095, 0.52], [0, 0.52]];
+  const botella = pieza('malta', () => [
+    pintar(new THREE.LatheGeometry(perfil.map(([r, y]) => new THREE.Vector2(r, y)), 12), 0x7a3b0c, 0, 0, 0),
+    C(0xd7dde6, 0.125, 0.14, 0.09, 0, 0.55, 0, 12),
+  ], malteria.vidrio);
+  const gira = grupo(botella, en(new THREE.Mesh(malteria.banda, malteria.papel), 0, -0.2));
+  const halo = en(new THREE.Mesh(malteria.plano, malteria.luz), 0, 0, -0.3); // detrás y quieto: no gira
+  const g = grupo(gira, halo);
+  Object.assign(g.userData, { gira, halo });
+  return g;
+}
 export const PODERES = {
   monster: () => modelo('lata', { alto: 1.05, centrado: true }),
   empanada: () => modelo('empanada', { ancho: 1.15, centrado: true }),

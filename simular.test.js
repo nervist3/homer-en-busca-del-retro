@@ -1,0 +1,172 @@
+// Dificultad justa (versión 28): siempre hay un camino a la velocidad real, con REACCION segundos entre gestos
+import assert from 'node:assert/strict';
+import { pasable, REACCION } from './simular.js';
+import { tramo, NOMBRES_TRAMOS, siguienteTramo, huecoDe, CALMA, disponibles, MALTA_DESDE } from './tramos.js';
+import { velocidadDe, velocidadReal, nivelDe, NIVELES, METROS_POR_NIVEL as N, TOPE, TOPE_TURBO, climaEn, NOCHE_FIJA } from './logica.js';
+import { tanda, esperaTiro, libreEn } from './bana.js';
+import { VEL_MAX, velocidadInfinito, proximoToken } from './infinito.js';
+import { CRUCE_BUS } from './ruedas.js';
+
+const fijo = semilla => () => (semilla = (semilla * 48271) % 2147483647) / 2147483647;
+const ob = (tipo, carril, d, largo = 0) => ({ clase: 'obstaculo', tipo, carril, d, largo });
+const constante = v => () => v;
+const FINAL = NIVELES.length * N;
+
+// el simulador sabe perder
+assert.ok(REACCION >= 0.25);
+assert.ok(pasable([ob('bajo', 0, 30)], { velocidad: constante(TOPE_TURBO) }).paso);
+assert.ok(!pasable([-1, 0, 1].map(c => ob('bloque', c, 30)), { velocidad: constante(14) }).paso, 'muro');
+assert.ok(pasable([ob('bloque', 0, 30), ob('bloque', 1, 30)], { velocidad: constante(TOPE_TURBO) }).paso, 'se cambia a tiempo');
+// de un lado al otro en 0,2 s: hacen falta dos gestos seguidos, más rápido que REACCION
+const vaiven = [ob('bloque', 0, 30), ob('bloque', 1, 30), ob('bloque', -1, 34), ob('bloque', 0, 34)];
+assert.ok(!pasable(vaiven, { velocidad: constante(20) }).paso && pasable(vaiven, { velocidad: constante(20), reaccion: 0.05 }).paso, 'cuenta la reacción');
+
+// un recorrido como el de juego.js: tramo tras tramo con su hueco
+function armar(nombres, nivel, v, azar) {
+  const objetos = [];
+  let d = 30, reservado;
+  for (const n of nombres) {
+    const t = tramo(nivel, azar, reservado, n, 9);
+    reservado = t.reservado;
+    for (const o of t.objetos) objetos.push({ ...o, d: d + o.d });
+    d += t.largo + huecoDe(nivel, v);
+  }
+  return objetos;
+}
+
+// las combinaciones nuevas: saltar y en seguida rodar. Con la bajada rápida hay margen; sin ella, en URBE solo
+// sirve un salto tardío y justo, y con la Monster no se puede
+const ventana = (nombre, v, sinBajada) => {
+  let cuadros = 0;
+  for (let c = 0; c < 120; c++) if (pasable(armar([nombre], 4, v, fijo(3)), { velocidad: constante(v), primero: [c, 'arriba'], sinBajada }).paso) cuadros++;
+  return cuadros / 60;
+};
+for (const n of ['saltaYrueda', 'saltaRuedaSalta']) {
+  assert.ok(disponibles(2).every(x => x !== n), `${n} no sale en el Puente`);
+  const con = ventana(n, 26.5, false), sin = ventana(n, 26.5, true);
+  assert.ok(con >= 0.5 && sin <= 0.07, `${n}: ventana ${con} s con bajada y ${sin} s sin ella`);
+  assert.ok(pasable(armar([n], 4, TOPE_TURBO, fijo(3)), { velocidad: constante(TOPE_TURBO) }).paso);
+}
+assert.ok(!pasable(armar(['saltaRuedaSalta'], 4, TOPE_TURBO, fijo(3)), { velocidad: constante(TOPE_TURBO), sinBajada: true }).paso, 'con la Monster obliga');
+console.log('bajada rápida: todo bien');
+
+// todos los pares de tramos seguidos (camino que recorre cada par una vez), con el hueco más corto (URBE)
+// a la velocidad tope y con la Monster
+function todosLosPares(n) {
+  const siguientes = Array.from({ length: n }, (_, a) => [...Array(n).keys()].filter(b => b !== a));
+  const pila = [0], camino = [];
+  while (pila.length) { const v = pila.at(-1); if (siguientes[v].length) pila.push(siguientes[v].pop()); else camino.push(pila.pop()); }
+  return camino.reverse().map(i => NOMBRES_TRAMOS[i]);
+}
+const pares = todosLosPares(NOMBRES_TRAMOS.length);
+assert.equal(pares.length, NOMBRES_TRAMOS.length * (NOMBRES_TRAMOS.length - 1) + 1);
+for (const [v, semilla] of [[TOPE, 11], [TOPE_TURBO, 12]]) {
+  const r = pasable(armar(pares, 4, v, fijo(semilla)), { velocidad: constante(v) });
+  assert.ok(r.paso, `pares a ${v} m/s: cerrado en ${r.en} m`);
+}
+console.log(`pares de tramos: todo bien (${pares.length - 1} pares a ${TOPE} y ${TOPE_TURBO} m/s)`);
+
+// carreras enteras como en juego.js: velocidad real, tramos de siguienteTramo y, desde la persecución final,
+// lo que tira Bana (uno, par o diagonal). Cada tanda se ve venir: aparece 44 m antes de caer
+function carrera(semilla, turbo = 1, desde = 0, hasta = FINAL + 1500) {
+  const azar = fijo(semilla), objetos = [];
+  const c = { nivel: 1, tramos: 0, ultimo: '', reservado: undefined, duros: 0, siguiente: desde + CALMA, malta: MALTA_DESDE };
+  while (c.siguiente < hasta + 100) {
+    const visto = Math.max(0, c.siguiente - 95), v = velocidadReal(visto, turbo); // preparar() lo arma 95 m antes
+    c.nivel = Math.min(NIVELES.length, nivelDe(visto));
+    const t = siguienteTramo(c, azar), inicio = c.siguiente;
+    for (const o of t.objetos) if (o.clase === 'obstaculo' || o.clase === 'trampolin') objetos.push({ ...o, d: inicio + o.d });
+    c.tramos++;
+    c.siguiente = inicio + t.largo + huecoDe(c.nivel, v);
+  }
+  let tiro = 1.5, tandas = 0;
+  const tiros = (rec, lista, meter) => {
+    if (rec < FINAL || (tiro -= 1 / 60) > 0) return;
+    const t = tanda(rec + 44, (carril, d, margen) => libreEn(lista, carril, d, margen), azar);
+    for (const x of t) meter({ clase: 'obstaculo', tipo: 'bajo', largo: 0, ...x });
+    if (t.length) { tiro = esperaTiro(t.length, azar); tandas += t.length > 1; }
+  };
+  const r = pasable(objetos, { velocidad: m => velocidadReal(m, turbo), desde, hasta, tiros });
+  return { ...r, tandas };
+}
+for (const s of [1, 2, 3]) {
+  const r = carrera(s * 7919);
+  assert.ok(r.paso, `carrera ${s}: cerrada en ${r.en} m`);
+  assert.ok(r.tandas >= 5, 'Bana tira pares y diagonales'); // con los tramos largos de la fase 11 una carrera da justo 5
+}
+for (const s of [4, 5]) { // persecución final con la Monster puesta todo el rato
+  const r = carrera(s * 104729, 1.5, FINAL - 200);
+  assert.ok(r.paso, `persecución con Monster ${s}: cerrada en ${r.en} m`);
+}
+console.log('carreras enteras: todo bien');
+
+// Modo Infinito (versión 29): la velocidad sube hasta VEL_MAX y ahí se queda. Es el tope porque a esa velocidad
+// todo se puede pasar también con cuadros largos (el juego nunca avanza más de 0,05 s por cuadro), el bus que
+// cambia de carril termina su maniobra con dos reacciones de margen, y por encima se acaba el camino
+assert.equal(VEL_MAX, TOPE_TURBO, 'los pares de arriba ya se probaron a esta velocidad');
+for (const [fps, semilla] of [[30, 13], [20, 14]]) {
+  const r = pasable(armar(pares, 4, VEL_MAX, fijo(semilla)), { velocidad: constante(VEL_MAX), dt: 1 / fps });
+  assert.ok(r.paso, `pares a ${VEL_MAX} m/s y ${fps} cuadros por segundo: cerrado en ${r.en} m`);
+}
+assert.ok(-CRUCE_BUS[1] / VEL_MAX >= 2 * REACCION, 'el bus ya está en su carril con tiempo');
+assert.ok(!pasable(armar(pares, 4, 46, fijo(11)), { velocidad: constante(46) }).paso, 'a 46 m/s ya no siempre hay camino');
+// carreras infinitas como en juego.js: escenarios en bucle con la dificultad del último, más combinados, el token
+// (brincoDeTecho) cada 2.500-3.000 m y Bana tirando todo el rato; con las huidas al máximo y con la Monster
+function carreraInfinita(semilla, km, huidas, turbo) {
+  const azar = fijo(semilla), objetos = [], inicio = FINAL + 700, hasta = inicio + km * 1000;
+  const velocidad = m => velocidadInfinito(m - inicio, huidas, turbo);
+  const c = { nivel: NIVELES.length, tramos: 1, ultimo: '', reservado: undefined, duros: 0, siguiente: inicio + 40, malta: inicio + 500, infinito: inicio, token: proximoToken(inicio, azar) };
+  let brincos = 0;
+  while (c.siguiente < hasta + 100) {
+    const t = siguienteTramo(c, azar);
+    if (t.objetos.some(o => o.clase === 'token')) { brincos++; c.token = proximoToken(c.siguiente, azar); }
+    for (const o of t.objetos) if (o.clase === 'obstaculo' || o.clase === 'trampolin') objetos.push({ ...o, d: c.siguiente + o.d });
+    c.tramos++;
+    c.siguiente += t.largo + huecoDe(NIVELES.length, velocidad(Math.max(inicio, c.siguiente - 95)));
+  }
+  let tiro = 2.5;
+  const tiros = (rec, lista, meter) => {
+    if ((tiro -= 1 / 60) > 0) return;
+    const t = tanda(rec + 44, (carril, d, margen) => libreEn(lista, carril, d, margen), azar);
+    for (const x of t) meter({ clase: 'obstaculo', tipo: 'bajo', largo: 0, ...x });
+    if (t.length) tiro = esperaTiro(t.length, azar);
+  };
+  return { ...pasable(objetos, { velocidad, desde: inicio, hasta, tiros }), brincos };
+}
+for (const [s, huidas, turbo] of [[6, 0, 1], [7, 3, 1], [8, 0, 1.5]]) {
+  const r = carreraInfinita(s * 15485863, 6, huidas, turbo);
+  assert.ok(r.paso, `infinito ${s}: cerrado en ${r.en} m`);
+  assert.ok(r.brincos >= 2, 'con sus tokens');
+}
+console.log(`modo infinito: todo bien (tope ${VEL_MAX} m/s, a 60, 30 y 20 cuadros por segundo)`);
+
+// lo que tira Bana: siempre cabe un camino y nunca encima de otro obstáculo de su carril
+for (let s = 1; s <= 3000; s++) {
+  const azar = fijo(s), t = tanda(100, () => true, azar);
+  assert.ok([1, 2, 3].includes(t.length));
+  if (t.length === 2) assert.ok(t[0].d === t[1].d && t[0].carril !== t[1].carril, 'par: deja un carril');
+  if (t.length === 3) assert.ok(new Set(t.map(x => x.carril)).size === 3 && t.every((x, i) => i === 0 || Math.abs(x.carril - t[i - 1].carril) === 1 && x.d > t[i - 1].d), 'diagonal');
+  assert.equal(tanda(100, (carril) => carril !== 0, fijo(s)).every(x => x.carril !== 0), true, 'si no cabe, no tira');
+}
+assert.ok(!libreEn([ob('alto', 1, 110)], 1, 100, 12) && libreEn([ob('alto', 1, 110)], 0, 100, 12) && libreEn([ob('alto', 1, 130)], 1, 100, 12));
+
+// el primer escenario no cambia: misma velocidad, mismo hueco y la noche del ciclo
+for (let m = 0; m < N; m += 7) {
+  const antes = Math.min(24, 14 + Math.min(5, m / 300));
+  assert.equal(velocidadDe(m), antes);
+  assert.equal(huecoDe(1, antes), Math.max(12, antes * 0.75));
+  assert.equal(climaEn(m).noche, climaEn(m).rayos);
+}
+assert.equal(climaEn(NOCHE_FIJA + 200).noche, 1, 'URBE es de noche');
+assert.equal(climaEn(FINAL + 900).noche, 1, 'y la persecución también');
+
+// tiempos estimados para llegar a cada escenario (sin Monster ni ventaja)
+let t = 0;
+const llegadas = [];
+for (let m = 0, k = 1; m <= FINAL; m += 1) {
+  if (m === k * N) { llegadas.push(`${k < NIVELES.length ? NIVELES[k] : 'Bana'} ${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`); k++; }
+  t += 1 / velocidadDe(m);
+}
+assert.equal(llegadas.length, NIVELES.length);
+console.log(`tiempos: ${llegadas.join(' · ')}`);
+console.log('simular: todo bien');

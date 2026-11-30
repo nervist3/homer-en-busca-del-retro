@@ -89,6 +89,7 @@ gl_Position.z = atras.z / atras.w * gl_Position.w;`);
     borde.position.copy(o.position); borde.quaternion.copy(o.quaternion); borde.scale.copy(o.scale);
     borde.bind(o.skeleton, o.bindMatrix);
     borde.frustumCulled = false;
+    borde.userData.contorno = true; // el modo ahorro lo esconde
     o.parent.add(borde);
   }
 }
