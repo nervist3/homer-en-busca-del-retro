@@ -6,7 +6,7 @@ import { modelo } from './modelos3d.js';
 import { letrero } from './escenarios.js';
 
 // zapatones chatos, de videojuego (m): anchos y altos para tragarse la pierna
-const ZAPATO = { ancho: 0.36, alto: 0.34, largo: 0.62 };
+const ZAPATO = { ancho: 0.33, alto: 0.3, largo: 0.5 };
 const CORTE = 0.23;   // calzado, a Homer no se le dibuja nada por debajo de esta altura (en reposo): la pierna acaba dentro
 const PIERNA = { x: 0.172, z: 0.005 }; // centro de cada pierna del modelo, en reposo
 const CUELLO = 0.085; // del hueco del zapato (por donde entra la pierna) a su centro

@@ -313,12 +313,56 @@ void main() {
     caja(0x33363d, 12.2, 0.035, 0.035, 0, ALTO_SARTA),
     ...Array.from({ length: 17 }, (_, i) => pintada(new THREE.CircleGeometry(0.34, 3), [0xffd21e, 0xe0392f, 0xf7f3e8, 0x1fa7e0][i % 4], -5.6 + i * 0.7, ALTO_SARTA - 0.18, 0, [0, 0, -Math.PI / 2])),
   ]), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), SARTAS);
-  // aves que vienen de frente, aleteando, por encima y a los lados
+  // aves 3D que vienen de frente: cuerpo, cabeza, pico, cola y alas articuladas desde el hombro con retraso en la punta y ratos de planeo
   const AVES = 7;
-  const alas = new THREE.BufferGeometry();
-  alas.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.12, 0, 0, -0.12, -0.6, 0.3, 0.1, 0, 0, -0.12, 0, 0, 0.12, 0.6, 0.3, 0.1], 3));
-  const aves = new THREE.InstancedMesh(alas, new THREE.MeshBasicMaterial({ color: 0x26303d, side: THREE.DoubleSide }), AVES);
-  const vuelos = Array.from({ length: AVES }, (_, i) => new THREE.Vector3((i % 2 ? 1 : -1) * (3.5 + (i * 3) % 6), 7.6 + (i * 5) % 4, -6 - i * 11));
+  const trozoAve = (w, h, d, color, x = 0, y = 0, z = 0, segX = 1, giro) =>
+    pintada(new THREE.BoxGeometry(w, h, d, segX, 1, 1), color, x, y, z, giro);
+  const ave3D = mergeGeometries([
+    trozoAve(0.12, 0.11, 0.44, 0x263242, 0, 0, 0),                      // cuerpo
+    trozoAve(0.09, 0.09, 0.16, 0x2f3e52, 0, 0.03, 0.25),                // cabeza
+    trozoAve(0.05, 0.04, 0.12, 0xe8b84b, 0, 0.02, 0.37),                // pico
+    trozoAve(0.18, 0.025, 0.2, 0x1d2633, 0, 0.01, -0.28, 1, [0.1, 0, 0]), // cola
+    ...[-1, 1].flatMap(s => [
+      trozoAve(0.32, 0.025, 0.2, 0x324256, s * 0.22, 0.02, 0.02, 3),    // ala interior (hombro -> codo)
+      trozoAve(0.34, 0.02, 0.13, 0x222c3a, s * 0.54, 0.02, -0.02, 3),   // punta del ala (retrasada)
+    ]),
+  ]);
+  const aAveData = new Float32Array(AVES * 3);
+  for (let i = 0; i < AVES; i++) {
+    aAveData[i * 3] = i * 1.9 + 0.4;          // fase
+    aAveData[i * 3 + 1] = 8.5 + (i % 3) * 1.8; // ritmo propio
+    aAveData[i * 3 + 2] = 0.85 + (i % 4) * 0.12; // escala
+  }
+  ave3D.setAttribute('aAve', new THREE.InstancedBufferAttribute(aAveData, 3));
+  const aveTiempo = { value: 0 };
+  const matAve = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  matAve.onBeforeCompile = s => {
+    s.uniforms.uAveTiempo = aveTiempo;
+    s.vertexShader = `uniform float uAveTiempo;\nattribute vec3 aAve;\n${s.vertexShader}`
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float ax = abs(transformed.x);
+        if (ax > 0.06) {
+          float s = sign(transformed.x);
+          float tramo = clamp((ax - 0.06) / 0.65, 0.0, 1.0);
+          float bate = smoothstep(-0.35, 0.25, sin(uAveTiempo * 0.45 + aAve.x * 1.7));
+          float ang = sin(uAveTiempo * aAve.y + aAve.x - tramo * 1.55) * 0.58 * bate + 0.12 * (1.0 - bate);
+          float dx = ax - 0.06, dy = transformed.y - 0.02;
+          float c = cos(ang), sn = sin(ang);
+          transformed.x = s * (0.06 + dx * c - dy * sn);
+          transformed.y = 0.02 + dx * sn + dy * c;
+        }`);
+  };
+  matAve.customProgramCacheKey = () => 'avesVueloV1';
+  const aves = new THREE.InstancedMesh(ave3D, matAve, AVES);
+  const vuelos = Array.from({ length: AVES }, (_, i) => ({
+    bx: (i % 2 ? 1 : -1) * (3.6 + (i * 2.7) % 5.5),
+    by: 7.4 + (i * 1.9) % 3.6,
+    z: -6 - i * 11,
+    vx: 0.7 + (i % 3) * 0.25,
+    fase: i * 1.7,
+    esc: 0.85 + (i % 4) * 0.12,
+  }));
+  const avePos = new THREE.Vector3(), aveQuat = new THREE.Quaternion(), aveEsc = new THREE.Vector3(), aveEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   for (const m of [sartas, aves]) { m.frustumCulled = false; m.visible = false; escena.add(m); }
   let corrido = 0, aleteo = 0;
   // banderines: false en el Puente, donde tapaban el nombre del peaje.
@@ -334,11 +378,21 @@ void main() {
     if (!ahorro) nubes(calma ? 0 : avance, noche);
     if (!aves.visible) return;
     aleteo += dt;
+    aveTiempo.value = aleteo;
     for (let i = 0; i < AVES; i++) {
       const v = vuelos[i];
-      v.z += avance + dt * 5;
+      v.z += avance + dt * (5.2 + (i % 3) * 0.8);
       if (v.z > 2) v.z -= 77;
-      aves.setMatrixAt(i, pieza.makeScale(1, Math.sin(aleteo * 11 + i * 1.7), 1).setPosition(v.x, sinCaer(v.y, v.z), v.z));
+      const dx = Math.sin(aleteo * v.vx + v.fase) * 1.8;
+      const vx = Math.cos(aleteo * v.vx + v.fase) * 1.8 * v.vx;
+      const dy = Math.sin(aleteo * 0.9 + v.fase) * 0.65;
+      const vy = Math.cos(aleteo * 0.9 + v.fase) * 0.65 * 0.9;
+      const rumbo = Math.atan2(vx, 7);
+      aveEuler.set(-vy * 0.12, rumbo, -vx * 0.22);
+      aveQuat.setFromEuler(aveEuler);
+      avePos.set(v.bx + dx, sinCaer(v.by + dy, v.z), v.z);
+      aveEsc.setScalar(v.esc);
+      aves.setMatrixAt(i, pieza.compose(avePos, aveQuat, aveEsc));
     }
     aves.instanceMatrix.needsUpdate = true;
   }

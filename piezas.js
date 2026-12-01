@@ -158,15 +158,50 @@ export const cava = largo => {
   const medidas = { ancho: 1.9, alto: TECHO_CAVA, largo: tramo - 0.1, giro: [0, -PI / 2, 0] };
   return grupo(...Array.from({ length: n }, (_, k) => en(modelo('cava', medidas), 0, 0, -tramo * (k + 0.5))));
 };
-// charco en el asfalto (solo adorno): oscuro, brillante y un poco transparente
-const materialCharco = new THREE.MeshPhongMaterial({ color: 0x2f3c4c, specular: 0xcfe2ff, shininess: 140, transparent: true, opacity: 0.72,
+// charco en el asfalto (solo adorno): oscuro, brillante, con reflejo del cielo/ciudad y ondas cuando llueve
+const estadoCharco = { value: new THREE.Vector4(0, 0, 0, 0) }; // x=tiempo, y=lluvia, z=noche, w=rayo
+const materialCharco = new THREE.MeshPhongMaterial({ color: 0x2f3c4c, specular: 0xcfe2ff, shininess: 140, transparent: true, opacity: 0.78,
   depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+materialCharco.onBeforeCompile = s => {
+  s.uniforms.charcoEstado = estadoCharco;
+  s.vertexShader = `varying vec2 vCharcoPos;\n${s.vertexShader}`
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCharcoPos = position.xz;');
+  s.fragmentShader = `uniform vec4 charcoEstado;\nvarying vec2 vCharcoPos;\n${s.fragmentShader}`
+    .replace('#include <opaque_fragment>', `
+      float ondas = 0.0;
+      if (charcoEstado.y > 0.01) {
+        vec2 p1 = vCharcoPos - vec2(0.05, 0.12);
+        vec2 p2 = vCharcoPos - vec2(0.48, -0.32);
+        vec2 p3 = vCharcoPos - vec2(-0.34, 0.25);
+        float t1 = fract(charcoEstado.x * 0.85);
+        float t2 = fract(charcoEstado.x * 0.85 + 0.37);
+        float t3 = fract(charcoEstado.x * 0.85 + 0.71);
+        float r1 = length(p1) - t1 * 0.68;
+        float r2 = length(p2) - t2 * 0.56;
+        float r3 = length(p3) - t3 * 0.62;
+        ondas += exp(-r1 * r1 * 180.0) * (1.0 - t1) * sin(r1 * 28.0);
+        ondas += exp(-r2 * r2 * 210.0) * (1.0 - t2) * sin(r2 * 30.0);
+        ondas += exp(-r3 * r3 * 195.0) * (1.0 - t3) * sin(r3 * 26.0);
+        ondas *= charcoEstado.y;
+      }
+      vec3 dirVista = normalize(vViewPosition);
+      float fresnelCharco = pow(1.0 - saturate(dot(normal, dirVista)), 2.4);
+      vec3 reflDia = mix(vec3(0.45, 0.68, 0.88), vec3(0.84, 0.93, 1.0), fresnelCharco);
+      vec3 reflNoche = mix(vec3(0.18, 0.22, 0.48), vec3(0.75, 0.38, 0.82), 0.5 + 0.5 * sin(vCharcoPos.x * 3.2 + vCharcoPos.y * 2.1));
+      vec3 refl = mix(reflDia, reflNoche, charcoEstado.z);
+      refl = mix(refl, vec3(0.9, 0.96, 1.0), charcoEstado.w * 0.85);
+      outgoingLight = mix(outgoingLight, refl, 0.28 + fresnelCharco * 0.52);
+      outgoingLight += vec3(0.82, 0.92, 1.0) * max(0.0, ondas) * 0.28;
+      #include <opaque_fragment>`);
+};
+materialCharco.customProgramCacheKey = () => 'charcoReflejoV1';
 let geometriaCharco;
 export function charco() {
   geometriaCharco ??= mergeGeometries([new THREE.CircleGeometry(0.7, 12), new THREE.CircleGeometry(0.45, 10).translate(0.55, 0.35, 0)])
     .rotateX(-PI / 2).scale(1, 1, 1.5);
   return new THREE.Mesh(geometriaCharco, materialCharco);
 }
+charco.estado = estadoCharco.value;
 // rampa amarilla: sube de 0 a TECHO en RAMPA metros hacia el fondo (modelos/v2/preparar_v60.py la deja a ras del choque)
 export const rampa = () => grupo(en(modelo('rampa'), 0, 0, -RAMPA / 2));
 
@@ -237,6 +272,54 @@ export function malta() {
   const halo = en(new THREE.Mesh(malteria.plano, malteria.luz), 0, 0, -0.3); // detrás y quieto: no gira
   const g = grupo(gira, halo);
   Object.assign(g.userData, { gira, halo });
+  return g;
+}
+// ---------- las cajas de la carrera (dibujos de Nervis): cajón azul con botellas y cofre con chapa ----------
+const TAPA = [PI / 2, 0, 0];
+const sello = (z, y, oro, brillo) => [C(oro, 0.2, 0.2, 0.07, 0, y, z, 12, TAPA), C(brillo, 0.13, 0.13, 0.09, 0, y, z, 8, TAPA)];
+const cajon = () => {
+  const azul = 0x2f52c4, claro = 0x4a70de;
+  return [
+    B(azul, 1.1, 0.1, 0.86, 0, -0.38, 0),
+    ...[-0.4, 0.4].map(z => B(azul, 1.1, 0.5, 0.07, 0, -0.1, z)),
+    ...[-0.52, 0.52].map(x => B(azul, 0.07, 0.5, 0.86, x, -0.1, 0)),
+    ...[-0.43, 0.43].map(z => B(claro, 1.18, 0.09, 0.09, 0, 0.17, z)),
+    ...[-0.55, 0.55].map(x => B(claro, 0.09, 0.09, 0.95, x, 0.17, 0)),
+    ...[-0.45, 0.45].map(z => B(0x14246b, 0.5, 0.12, 0.02, 0, 0.02, z)),
+    ...sello(0.46, -0.2, 0xd9a520, 0xf2c744),
+  ];
+};
+// en el cajón, lo que sale volando al abrirlo son las botellas
+const botellas = () => [-0.24, 0.24].flatMap(x => [
+  C(0x4a1d12, 0.17, 0.17, 0.56, x, 0.08, 0), C(0x4a1d12, 0.075, 0.17, 0.16, x, 0.44, 0),
+  C(0x4a1d12, 0.07, 0.075, 0.2, x, 0.61, 0), C(0xf5cf25, 0.082, 0.082, 0.12, x, 0.57, 0), C(0xd9a520, 0.095, 0.095, 0.07, x, 0.73, 0),
+]);
+const cofreDe = ([cuerpo, tapa, esquina, cinta, oro, brillo, luz]) => () => [
+  B(cuerpo, 0.98, 0.56, 0.86, 0, -0.16, 0),
+  ...[-0.48, 0.48].flatMap(x => [-0.42, 0.42].map(z => B(esquina, 0.15, 0.62, 0.15, x, -0.16, z))),
+  B(cinta, 1.02, 0.13, 0.9, 0, -0.14, 0), B(cinta, 0.16, 0.57, 0.04, 0, -0.16, 0.44),
+  B(luz, 0.86, 0.12, 0.74, 0, 0.15, 0), // lo que brilla dentro
+  ...sello(0.49, -0.14, oro, brillo),
+];
+const tapaDe = ([, tapa, esquina]) => () => [
+  B(tapa, 1.02, 0.24, 0.9, 0, 0.4, 0),
+  ...[-0.49, 0.49].flatMap(x => [-0.43, 0.43].map(z => B(esquina, 0.17, 0.27, 0.17, x, 0.4, z))),
+];
+const DORADO = [0xf2b60f, 0xffcf2e, 0x7a2f12, 0x3b74c9, 0xe0a81c, 0xf7d054, 0xfff2b0];
+const HIELO = [0x8fe8ff, 0xc4f6ff, 0x2447c8, 0xf4fdff, 0xbfefff, 0xffffff, 0xe6fdff];
+const COFRES = {
+  malta: [cajon, botellas, 0x6f9bff],
+  dorada: [cofreDe(DORADO), tapaDe(DORADO), 0xffc21e],
+  diamante: [cofreDe(HIELO), tapaDe(HIELO), 0x5ff2ff],
+};
+const brillos = {};
+export function cofre(tipo) {
+  malteria ??= prepararMalta();
+  const [partes, deArriba, color] = COFRES[tipo];
+  const tapa = pieza(`tapa ${tipo}`, deArriba), gira = grupo(pieza(`cofre ${tipo}`, partes), tapa);
+  const halo = en(new THREE.Mesh(malteria.plano, brillos[tipo] ??= Object.assign(malteria.luz.clone(), { color: new THREE.Color(color) })), 0, 0, -0.6);
+  const g = grupo(gira, halo);
+  Object.assign(g.userData, { gira, halo, tapa });
   return g;
 }
 export const PODERES = {

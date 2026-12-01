@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { PRECIO_MALTA, comprarMalta, conjunto, multiplicador, leerMetas, avanzar, recogerLetra, palabraDe, abrirCaja, costoRevivir, MAXIMO, cobrarDiario, lograr, DIARIO, DISENOS, EVENTOS, semanaDe, eventoDe, elegirDiseno, avanzarEvento, cobrarEvento, anotarPartida, anotarInfinito, EMPANADAS, elegirEmpanada, anotarRecord, TOPE_RECORDS, ESTELAS, elegirEstela } from './metas.js';
+import { PRECIO_MALTA, CAJAS, sorteoCaja, recogerCaja, abrirPendiente, comprarMalta, conjunto, multiplicador, leerMetas, avanzar, recogerLetra, palabraDe, abrirCaja, costoRevivir, MAXIMO, cobrarDiario, lograr, LOGROS, DIARIO, DISENOS, EVENTOS, semanaDe, eventoDe, elegirDiseno, avanzarEvento, cobrarEvento, anotarPartida, anotarInfinito, EMPANADAS, elegirEmpanada, anotarRecord, TOPE_RECORDS, ESTELAS, elegirEstela } from './metas.js';
 
 const hoy = '2026-11-29';
 const m = leerMetas(null, hoy);
 assert.deepEqual(m, { conjunto: 0, viejas: 0, progreso: [0, 0, 0], reto: { fecha: hoy, letras: 0 }, tablas: 3, ventajas: 1, maltas: 0, diario: { fecha: '', racha: 0 }, logros: [],
   disenos: ['clasica'], diseno: 'clasica', estadisticas: { partidas: 0, metros: 0, chapas: 0, mejorMetros: 0 }, evento: { semana: semanaDe(hoy), progreso: 0, cobrado: false },
-  infinito: { metros: 0, puntos: 0, tokens: 0 }, empanadas: ['clasica'], empanada: 'clasica', records: [], estelas: ['ninguna'], estela: 'ninguna' });
+  infinito: { metros: 0, puntos: 0, tokens: 0 }, empanadas: ['clasica'], empanada: 'clasica', records: [], estelas: ['ninguna'], estela: 'ninguna', cajas: { malta: 0, dorada: 0, diamante: 0 }, porAbrir: [] });
 assert.deepEqual(leerMetas('{mal', hoy), m);
 assert.equal(leerMetas('{"tablas":0}', hoy).tablas, 0, 'cero tablas se respeta');
 assert.equal(leerMetas(`{"reto":{"fecha":"2026-11-28","letras":3}}`, hoy).reto.letras, 0, 'otro día reinicia');
@@ -31,9 +31,11 @@ assert.equal(p.progreso[conjunto(1).findIndex(x => x.id === 'puntos')], 5000);
 const antiguo = leerMetas('{"conjunto":11,"progreso":[53,9,70000]}', hoy);
 assert.equal(antiguo.viejas, 12);
 assert.deepEqual(antiguo.progreso, [53, 9, 70000]);
-assert.deepEqual(conjunto(11, antiguo.viejas).map(x => x.id), ['deslizar', 'poderes', 'puntos']);
+assert.deepEqual(conjunto(11, antiguo.viejas).map(x => x.id), ['deslizar', 'saltos', 'puntos']);
 assert.equal(leerMetas(JSON.stringify({ ...antiguo, conjunto: 12 }), hoy).viejas, 12, 'se guarda');
-assert.deepEqual(conjunto(14, 12).map(x => x.id), ['pelos', 'racha', 'lluvia']);
+assert.deepEqual(conjunto(12, 12).map(x => x.id), ['pelos', 'racha', 'lluvia']);
+assert.deepEqual(conjunto(14, 12).map(x => x.id), ['techoSeguidos', 'pelosSeguidos', 'infinitoMetros']);
+assert.ok(conjunto(3).some(x => ['chapasSinTabla', 'metrosSinSaltar', 'trucos', 'techoSeguidos', 'pelosSeguidos', 'infinitoMetros'].includes(x.id)));
 assert.equal(leerMetas(null, hoy).viejas, 0);
 assert.ok(conjunto(98).every(x => x.id !== 'racha' || x.meta <= 60));
 
@@ -133,7 +135,7 @@ assert.equal(anotarPartida(q, { metros: 500.9, chapas: 30 }), false);
 assert.equal(anotarPartida(q, { metros: 200, chapas: 5 }), false);
 assert.deepEqual(q.estadisticas, { partidas: 2, metros: 700, chapas: 35, mejorMetros: 500 });
 assert.equal(q.evento.progreso, 700);
-assert.equal(anotarPartida(q, { metros: 9000, chapas: 0 }), true);
+assert.equal(anotarPartida(q, { metros: 25000, chapas: 0 }), true);
 // Modo Infinito (versión 29): un guardado anterior empieza en cero; lo dañado no rompe nada; se guarda lo mejor
 const v28 = leerMetas('{"maltas":3,"logros":["bana"]}', hoy);
 assert.deepEqual([v28.infinito, v28.maltas, v28.logros], [{ metros: 0, puntos: 0, tokens: 0 }, 3, ['bana']]);
@@ -190,4 +192,40 @@ assert.equal(infinitoAbierto(leerMetas('{basura')), false, 'guardado dañado no 
 assert.equal(infinitoAbierto(leerMetas('{"logros":"no","infinito":null,"records":"mal"}')), false, 'tipos rotos');
 assert.equal(infinitoAbierto(null), false);
 assert.equal(infinitoAbierto({}), false);
+
+// misiones difíciles y logros nuevos + preservación de logros viejos
+const todosViejos = ['partida', 'chapas', 'combo', 'racha', 'nervios', 'salvado', 'trampolin', 'piks', 'casco', 'ganda', 'bana', 'token'];
+assert.deepEqual(leerMetas(JSON.stringify({ logros: todosViejos }), hoy).logros, todosViejos);
+for (const id of ['sinTabla', 'sinSaltar', 'techoLargo', 'trucos5', 'paseoSinRevivir', 'urbeSinRevivir', 'infinito1000']) {
+  assert.ok(LOGROS.some(l => l.id === id), id);
+}
+const pUnica = { conjunto: 3, viejas: 0, progreso: [0, 0, 0] };
+const grp3 = conjunto(3, 0);
+assert.deepEqual(grp3.map(x => x.id), ['chapasSinTabla', 'metrosSinSaltar', 'trucos']);
+avanzar(pUnica, 'chapasSinTabla', 80);
+avanzar(pUnica, 'chapasSinTabla', 50);
+assert.equal(pUnica.progreso[0], 80, 'misión de una partida no acumula entre partidas');
+
+// cajas de la carrera: Maltas según el tipo y cuántas se han encontrado
+assert.deepEqual(Object.values(CAJAS).map(c => [c.min, c.max]), [[1, 6], [3, 8], [5, 10]]);
+assert.deepEqual([0, 0.79, 0.8, 0.94, 0.95, 0.999].map(x => sorteoCaja(() => x)), ['malta', 'malta', 'dorada', 'dorada', 'diamante', 'diamante']);
+const cj = leerMetas(null, hoy);
+for (const [id, c] of Object.entries(CAJAS)) {
+  assert.equal(recogerCaja(cj, id, () => 0), c.min);
+  assert.equal(recogerCaja(cj, id, () => 0.999999), c.max);
+}
+assert.equal(cj.maltas, 33);
+assert.deepEqual(cj.cajas, { malta: 2, dorada: 2, diamante: 2 });
+assert.deepEqual(leerMetas(JSON.stringify(cj), hoy).cajas, cj.cajas);
+assert.deepEqual(leerMetas('{"cajas":"mal","coleccion":["urbe"]}', hoy).cajas, { malta: 0, dorada: 0, diamante: 0 });
+
+// guardadas para abrir al final: salen en orden y lo dañado se descarta
+const pa = leerMetas(JSON.stringify({ porAbrir: ['dorada', 'toString', 7, null, 'malta'] }), hoy);
+assert.deepEqual(pa.porAbrir, ['dorada', 'malta']);
+assert.deepEqual(abrirPendiente(pa, () => 0), { tipo: 'dorada', n: 3 });
+assert.deepEqual(abrirPendiente(pa, () => 0), { tipo: 'malta', n: 1 });
+assert.equal(abrirPendiente(pa), null);
+assert.equal(pa.maltas, 4);
+assert.deepEqual(leerMetas('{"porAbrir":"mal"}', hoy).porAbrir, []);
+
 console.log('metas: todo bien');

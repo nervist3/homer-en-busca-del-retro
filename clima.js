@@ -1,7 +1,7 @@
 // Noche con el relámpago del Catatumbo y lluvia. Cuándo toca cada cosa lo decide climaEn (logica.js)
 import * as THREE from 'three';
 import { sonidos } from './sonido.js';
-import { anochecer } from './piezas.js';
+import { anochecer, charco } from './piezas.js';
 import { luzNoche } from './graficos.js';
 
 const GOTAS = 320;
@@ -48,10 +48,16 @@ export function crearClima(escena, cielo, sol) {
       escena.fog.color.copy(escena.fog.base).multiplyScalar(THREE.MathUtils.lerp(1 - oscuro, 1, cieloFijo));
       if (clima.neon) escena.fog.color.lerp(morado, clima.neon * 0.2);
     }
+    if (charco.estado) {
+      if (!quieto.matches) charco.estado.x += dt;
+      charco.estado.y = clima.lluvia;
+      charco.estado.z = clima.noche;
+      charco.estado.w = luz;
+    }
     lluvia.visible = clima.lluvia > 0;
     if (!lluvia.visible) return;
-    lluvia.material.opacity = (quietud.matches ? 0.28 : 0.55) * clima.lluvia;
-    if (quietud.matches) return; // con «reducir movimiento» no caen ráfagas de gotas
+    lluvia.material.opacity = (quieto.matches ? 0.28 : 0.55) * clima.lluvia;
+    if (quieto.matches) return;// con «reducir movimiento» no caen ráfagas de gotas
     for (let i = 0; i < GOTAS; i++) {
       const k = i * 6, cae = 20 * dt;
       puntos[k + 1] -= cae; puntos[k + 4] -= cae;

@@ -3,6 +3,7 @@ export const METROS_POR_NIVEL = 2200; // sube esto para escenarios más largos
 export const PUNTOS_POR_SEGUNDO = 1000;
 // el recorrido, en orden; después del último viene la persecución final (sigue en URBE de noche)
 export const NIVELES = ['Puente sobre el Lago', 'Paseo de La Chinita', 'Casco Central', 'URBE de noche'];
+export const CAMARA_LENTA = 0.55; // a qué ritmo va todo con la Monster
 export const DURACION = { monster: 8, empanada: 8, verity: 20, iman: 10, doble: 10, zapatos: 10 };
 export const FICHAS_JEFE = 5; // caritas que hay que recoger para atrapar a Bana al final
 export const DURA_TABLA = 20;
@@ -28,7 +29,7 @@ export const hayFuegos = (nivel, { ahorro, calma }) => !ahorro && !calma && (niv
 // Tienda: cada mejora alarga un poder; el precio sube con cada nivel comprado
 export const PRECIOS = [100, 250, 500, 900, 1500];
 export const MEJORAS = {
-  monster: { nombre: 'Monster', detalle: 'Corres más rápido', extra: 2 },
+  monster: { nombre: 'Monster', detalle: 'El mundo va en cámara lenta', extra: 2 },
   empanada: { nombre: 'Empanada de caraota', detalle: 'Vuelas surfeando sobre ella', extra: 2 },
   verity: { nombre: 'Verity', detalle: 'Inmortal', extra: 3 },
   iman: { nombre: 'Desodorante imán', detalle: 'Atrae las chapas', extra: 2 },
@@ -176,8 +177,6 @@ export function vueloChoque(s, y0, piso, salida = {}) {
 }
 
 // lo que se hizo en la carrera, para la pantalla final; lo que quedó en cero no se nombra
-export const resumenCarrera = (metros, chapas, racha, pelos) => [`Corriste ${Math.floor(metros).toLocaleString('es')} m`,
-  `${chapas} chapas${racha > 1 ? ` (${racha} seguidas)` : ''}`, pelos && `${pelos} por un pelo`].filter(Boolean).join(' · ');
 
 // la carrera más larga marcada en la pista: cuántos metros faltan para pasarla (0: ya pasada; null: aún no hay marca que valga)
 export const MARCA_MINIMA = 150, AVISO_MARCA = 300;

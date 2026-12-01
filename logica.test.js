@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { faltaMarca, MARCA_MINIMA, premioCaja, DURACION, premioRaspando, gestoNuevo, pasarGesto, porUnPelo, PELO, PELO_REPOSO, nivelDe, choca, fila, leerMejoras, comprar, duracionDe, PRECIOS, METROS_POR_NIVEL as N, velocidadDe, SUBIDA, loQueFalto, resumenCarrera, velocidadReal, TOPE, TOPE_TURBO, volar, GRAVEDAD, GRAVEDAD_BAJA, PESO_CAIDA, ALTURA_SALTO, SALTO, duracionSalto, IMPULSO, zancadaDe, calleDe } from './logica.js';
+import { faltaMarca, MARCA_MINIMA, premioCaja, DURACION, premioRaspando, gestoNuevo, pasarGesto, porUnPelo, PELO, PELO_REPOSO, nivelDe, choca, fila, leerMejoras, comprar, duracionDe, PRECIOS, METROS_POR_NIVEL as N, velocidadDe, SUBIDA, loQueFalto, velocidadReal, TOPE, TOPE_TURBO, volar, GRAVEDAD, GRAVEDAD_BAJA, PESO_CAIDA, ALTURA_SALTO, SALTO, duracionSalto, IMPULSO, zancadaDe, calleDe } from './logica.js';
 
 // versión 60: calle de casas 3D, continua, sin dos iguales seguidas (tampoco al dar la vuelta) y con las plazas libres
 for (const sitio of ['paseo', 'casco']) for (const lado of [-1, 1]) {
@@ -55,8 +55,6 @@ assert.equal(loQueFalto(0, 0, N * 4 - 100)[0], 'La persecución final de Bana, a
 assert.equal(loQueFalto(0, 0, N * 4)[0], '¡Ya estabas persiguiendo a Bana!');
 
 assert.ok(choca('bajo', 0, false));
-assert.equal(resumenCarrera(812.9, 69, 30, 4), 'Corriste 812 m · 69 chapas (30 seguidas) · 4 por un pelo'); // versión 71
-assert.equal(resumenCarrera(0, 0, 0, 0), 'Corriste 0 m · 0 chapas');
 assert.ok(!choca('bajo', 1.5, false));
 assert.ok(choca('alto', 0, false));
 assert.ok(choca('alto', 1.5, false), 'saltar no libra un obstáculo alto');

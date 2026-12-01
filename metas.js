@@ -1,15 +1,22 @@
-// Misiones, multiplicador, reto diario, cajas sorpresa, revivir, tablas, estadísticas y evento semanal. Sin gráficos.
+// Misiones, multiplicador, reto diario, cajas sorpresa, cajas de la carrera, revivir, tablas, estadísticas y evento semanal. Sin gráficos.
 export const MISIONES = [
-  { id: 'chapas', base: 60, texto: n => `Recoge ${n} chapas` },
-  { id: 'saltos', base: 20, texto: n => `Salta ${n} veces` },
-  { id: 'techo', base: 60, texto: n => `Corre ${n} metros por los techos` },
-  { id: 'deslizar', base: 15, texto: n => `Deslízate ${n} veces` },
-  { id: 'poderes', base: 4, texto: n => `Agarra ${n} poderes` },
-  { id: 'puntos', base: 20000, texto: n => `Haz ${n.toLocaleString('es')} puntos en una partida`, unaPartida: true },
-  // versión 79: solo en los grupos que empiezan después de actualizar (`viejas`, ver conjunto)
-  { id: 'pelos', base: 8, texto: n => `Esquiva ${n} veces por un pelo` },
-  { id: 'racha', base: 20, tope: 60, texto: n => `Recoge ${n} chapas seguidas`, unaPartida: true },
-  { id: 'lluvia', base: 25, texto: n => `Recoge ${n} chapas de las que caen del cielo` },
+  { id: 'chapas', base: 250, texto: n => `Recoge ${n} chapas` },
+  { id: 'techo', base: 140, texto: n => `Corre ${n} metros por los techos` },
+  { id: 'poderes', base: 6, texto: n => `Agarra ${n} poderes en una partida`, unaPartida: true },
+  { id: 'deslizar', base: 30, texto: n => `Deslízate ${n} veces en una partida`, unaPartida: true },
+  { id: 'saltos', base: 35, texto: n => `Salta ${n} veces en una partida`, unaPartida: true },
+  { id: 'puntos', base: 45000, texto: n => `Haz ${n.toLocaleString('es')} puntos en una partida`, unaPartida: true },
+  // versión 79+: misiones combinadas y exigentes
+  { id: 'pelos', base: 15, texto: n => `Esquiva ${n} veces por un pelo` },
+  { id: 'racha', base: 35, tope: 90, texto: n => `Recoge ${n} chapas seguidas`, unaPartida: true },
+  { id: 'lluvia', base: 35, texto: n => `Recoge ${n} chapas bajo la lluvia` },
+  // versión 111+: retos únicos en una partida o por condición
+  { id: 'chapasSinTabla', base: 120, texto: n => `Recoge ${n} chapas en una partida sin usar la tabla`, unaPartida: true },
+  { id: 'metrosSinSaltar', base: 450, texto: n => `Corre ${n} metros seguidos sin saltar`, unaPartida: true },
+  { id: 'trucos', base: 5, texto: n => `Haz ${n} trucos con la tabla en una partida`, unaPartida: true },
+  { id: 'techoSeguidos', base: 90, texto: n => `Corre ${n} metros seguidos por los techos sin bajarte`, unaPartida: true },
+  { id: 'pelosSeguidos', base: 4, texto: n => `Esquiva ${n} veces por un pelo seguidas`, unaPartida: true },
+  { id: 'infinitoMetros', base: 400, texto: n => `Corre ${n} metros en una partida del Modo Infinito`, unaPartida: true },
 ];
 const DE_ANTES = 6; // misiones que había hasta la versión 78
 export const PALABRAS = ['RETRO', 'HOMER', 'PIKS', 'GANDA', 'URBE'];
@@ -87,12 +94,12 @@ export function anotarRecord(metas, partida) {
 
 // evento semanal: la semana (de lunes a domingo, fecha local) decide el reto
 export const EVENTOS = [
-  { id: 'chapas', meta: 600, premio: 400, nombre: 'Semana chatarrera', texto: 'Recoge 600 chapas' },
-  { id: 'metros', meta: 8000, premio: 400, nombre: 'Maratón maracucho', texto: 'Corre 8000 metros' },
-  { id: 'saltos', meta: 150, premio: 350, nombre: 'Semana saltarina', texto: 'Salta 150 veces' },
-  { id: 'poderes', meta: 30, premio: 450, nombre: 'Full poder', texto: 'Agarra 30 poderes' },
-  { id: 'techo', meta: 800, premio: 500, nombre: 'Por las alturas', texto: 'Corre 800 metros por los techos' },
-  { id: 'deslizar', meta: 100, premio: 350, nombre: 'Barriendo el piso', texto: 'Deslízate 100 veces' },
+  { id: 'chapas', meta: 2500, premio: 800, nombre: 'Semana chatarrera', texto: 'Recoge 2.500 chapas' },
+  { id: 'metros', meta: 25000, premio: 900, nombre: 'Maratón maracucho', texto: 'Corre 25.000 metros' },
+  { id: 'pelos', meta: 60, premio: 850, nombre: 'Al límite', texto: 'Esquiva 60 veces por un pelo' },
+  { id: 'trucos', meta: 35, premio: 950, nombre: 'Rey de la tabla', texto: 'Haz 35 trucos con la tabla' },
+  { id: 'techo', meta: 2200, premio: 1000, nombre: 'Por las alturas', texto: 'Corre 2.200 metros por los techos' },
+  { id: 'infinitoMetros', meta: 3000, premio: 1200, nombre: 'Más allá del puente', texto: 'Corre 3.000 metros en el Modo Infinito' },
 ];
 // el día 0 (1-ene-1970) fue jueves: el +3 hace que la semana cambie el lunes
 export const semanaDe = fecha => Math.floor((Date.parse(fecha) / 864e5 + 3) / 7);
@@ -131,6 +138,9 @@ export function leerMetas(texto, hoy = fechaDe()) {
     records: leerRecords(g?.records),
     estelas,
     estela: estelas.includes(g?.estela) ? g.estela : ESTELAS[0].id,
+    cajas: Object.fromEntries(Object.keys(CAJAS).map(id => [id, entero(g?.cajas?.[id])])),
+    // agarradas en carrera y todavía sin abrir
+    porAbrir: (Array.isArray(g?.porAbrir) ? g.porAbrir : []).filter(id => Object.hasOwn(CAJAS, id)),
   };
 }
 // Suma avance a las misiones. Devuelve los textos recién cumplidos y si se completó el grupo.
@@ -168,6 +178,30 @@ export function comprarMalta(metas, chapas) {
   return chapas - PRECIO_MALTA;
 }
 
+// cajas que salen en la carrera: dan de min a max Maltas. peso: de cada 100 cajas, cuántas son de ese tipo
+export const CAJAS = {
+  malta: { nombre: 'Caja de Malta', min: 1, max: 6, peso: 80 },
+  dorada: { nombre: 'Caja dorada', min: 3, max: 8, peso: 15 },
+  diamante: { nombre: 'Caja diamante', min: 5, max: 10, peso: 5 },
+};
+export const PRIMERA_CAJA = 600, CAJA_CADA = [900, 1500]; // metros hasta la primera y entre una y otra
+export function sorteoCaja(azar = Math.random) {
+  let x = azar() * 100;
+  return Object.keys(CAJAS).find(id => (x -= CAJAS[id].peso) < 0) ?? 'malta';
+}
+// abre la caja guardada más vieja: { tipo, n }, o null si no queda ninguna
+export function abrirPendiente(metas, azar = Math.random) {
+  const tipo = metas.porAbrir.shift();
+  return tipo ? { tipo, n: recogerCaja(metas, tipo, azar) } : null;
+}
+// abre una caja: suma sus Maltas, la cuenta en la colección y devuelve cuántas dio
+export function recogerCaja(metas, tipo, azar = Math.random) {
+  const { min, max } = CAJAS[tipo], n = min + Math.min(max - min, Math.floor(azar() * (max - min + 1)));
+  metas.maltas += n;
+  metas.cajas[tipo]++;
+  return n;
+}
+
 // premio por entrar cada día; la racha crece si son días seguidos (el día 7 trae tabla y ventaja)
 export const DIARIO = [50, 100, 150, 200, 300, 400, 500];
 export function cobrarDiario(metas, hoy = fechaDe()) {
@@ -182,20 +216,27 @@ export function cobrarDiario(metas, hoy = fechaDe()) {
   return { racha, chapas: DIARIO[racha - 1], extra };
 }
 
-export const LOGRO_RACHA = 45, LOGRO_PELOS = 15; // chapas seguidas y esquives por un pelo en una partida
+export const LOGRO_RACHA = 75, LOGRO_PELOS = 25; // chapas seguidas y esquives por un pelo en una partida
 export const LOGROS = [
   { id: 'partida', premio: 50, nombre: 'Primera carrera', detalle: 'Termina una partida' },
-  { id: 'chapas', premio: 100, nombre: 'Chatarrero', detalle: 'Recoge 100 chapas en una partida' },
-  { id: 'combo', premio: 150, nombre: 'Por un pelito', detalle: 'Esquiva por un pelo 5 veces seguidas' },
-  { id: 'racha', premio: 200, nombre: 'Mano pegajosa', detalle: `Recoge ${LOGRO_RACHA} chapas seguidas` },
-  { id: 'nervios', premio: 250, nombre: 'Nervios de acero', detalle: `Esquiva por un pelo ${LOGRO_PELOS} veces en una partida` },
-  { id: 'salvado', premio: 100, nombre: '67', detalle: 'Que la tabla te salve de un choque' },
-  { id: 'trampolin', premio: 100, nombre: 'Saltimbanqui', detalle: 'Rebota en un trampolín' },
+  { id: 'chapas', premio: 250, nombre: 'Chatarrero', detalle: 'Recoge 350 chapas en una partida' },
+  { id: 'combo', premio: 300, nombre: 'Por un pelito', detalle: 'Esquiva por un pelo 8 veces seguidas' },
+  { id: 'racha', premio: 400, nombre: 'Mano pegajosa', detalle: `Recoge ${LOGRO_RACHA} chapas seguidas` },
+  { id: 'nervios', premio: 450, nombre: 'Nervios de acero', detalle: `Esquiva por un pelo ${LOGRO_PELOS} veces en una partida` },
+  { id: 'salvado', premio: 150, nombre: '67', detalle: 'Que la tabla te salve de un choque' },
+  { id: 'trampolin', premio: 150, nombre: 'Saltimbanqui', detalle: 'Rebota en un trampolín' },
   { id: 'piks', premio: 200, nombre: 'Piks a salvo', detalle: 'Llega al Paseo de La Chinita' },
   { id: 'casco', premio: 250, nombre: 'Por la Curva de Molina', detalle: 'Llega al Casco Central' },
   { id: 'ganda', premio: 300, nombre: 'Ganda a salvo', detalle: 'Llega a URBE de noche' },
   { id: 'bana', premio: 1000, nombre: 'El mayor retrolazo', detalle: 'Alcanza a Bana' },
   { id: 'token', premio: 6700, nombre: 'Token Pirata', detalle: 'Toca el Token Pirata en el Modo Infinito' },
+  { id: 'sinTabla', premio: 500, nombre: 'A puro pie', detalle: 'Recoge 200 chapas en una partida sin usar la tabla' },
+  { id: 'sinSaltar', premio: 500, nombre: 'Pies en la tierra', detalle: 'Corre 700 metros seguidos sin saltar' },
+  { id: 'techoLargo', premio: 600, nombre: 'Dueño de los techos', detalle: 'Corre 150 metros seguidos por los techos sin bajarte' },
+  { id: 'trucos5', premio: 450, nombre: 'Acróbata', detalle: 'Haz 8 trucos con la tabla en una partida' },
+  { id: 'paseoSinRevivir', premio: 600, nombre: 'Intocable en el Paseo', detalle: 'Llega al Paseo de La Chinita sin revivir' },
+  { id: 'urbeSinRevivir', premio: 1200, nombre: 'Héroe de URBE', detalle: 'Llega a URBE de noche sin revivir' },
+  { id: 'infinito1000', premio: 1500, nombre: 'Sin freno', detalle: 'Corre 1.000 metros en una partida del Modo Infinito' },
 ];
 // compra la apariencia (si falta) y la pone en uso; devuelve el nuevo saldo, o null si no se puede.
 // clave: 'diseno' (tabla 67), 'empanada' o 'estela'; lo comprado va en metas[clave + 's']

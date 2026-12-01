@@ -179,12 +179,23 @@ function peaje() {
   nombre.position.set(0, 9.4, 2.28);
   return grupo(modelo('peaje_puente'), nombre);
 }
-// islas del Lago de Maracaibo (modelos de Meshy sobre su banco de arena) con un aro sutil de espuma
+// islas del Lago de Maracaibo (modelos de Meshy sobre su banco de arena) con un aro suave de espuma
 const ISLAS = ['isla_palafito', 'isla_faro', 'isla_casas'];
 let matEspumaIsla;
 const espumaIsla = () => {
-  matEspumaIsla ??= new THREE.MeshBasicMaterial({ color: 0x9ee8f0, transparent: true, opacity: 0.45, depthWrite: false });
-  const m = new THREE.Mesh(new THREE.RingGeometry(4.6, 5.7, 18).rotateX(-PI / 2), matEspumaIsla);
+  if (!matEspumaIsla) {
+    const mapa = lienzo(128, 128, c => {
+      const g = c.createRadialGradient(64, 64, 34, 64, 64, 62);
+      g.addColorStop(0, 'rgba(215, 248, 255, 0)');
+      g.addColorStop(0.32, 'rgba(225, 250, 255, 0.52)');
+      g.addColorStop(0.62, 'rgba(175, 236, 248, 0.22)');
+      g.addColorStop(1, 'rgba(160, 230, 245, 0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+    });
+    matEspumaIsla = new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false });
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 13.2).rotateX(-PI / 2), matEspumaIsla);
   m.position.y = 0.025;
   m.userData.enAhorro = false;
   return m;
@@ -354,19 +365,79 @@ function haloFarol(lado) {
   ]);
   return new THREE.Mesh(geometriasHalo[lado], materialHalo);
 }
-// cielo de noche con estrellas y luna (no se apaga con la noche: clima.js lo deja tal cual)
+// cielo de noche con estrellas, luna y resplandor urbano en el horizonte (no se apaga con la noche: clima.js lo deja tal cual)
 const cieloNoche = () => lienzo(256, 512, c => {
   const g = c.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, '#050818'); g.addColorStop(0.28, '#141c4a'); g.addColorStop(0.46, '#262c66'); g.addColorStop(1, '#262c66');
+  g.addColorStop(0, '#050818'); g.addColorStop(0.28, '#141c4a'); g.addColorStop(0.41, '#2d255e'); g.addColorStop(0.49, '#512d6d'); g.addColorStop(0.56, '#262c66'); g.addColorStop(1, '#262c66');
   c.fillStyle = g; c.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 70; i++) circulo(c, i % 5 ? '#c9d4ff' : '#fff', (i * 89) % 256, (i * 37 + (i * i) % 23) % 210, i % 7 ? 0.8 : 1.4);
+  for (let i = 0; i < 70; i++) circulo(c, i % 5 ? '#c9d4ff' : '#fff', (i * 89) % 256, (i * 37 + (i * i) % 23) % 205, i % 7 ? 0.8 : 1.4);
   circulo(c, '#f4f1d8', 196, 72, 15); circulo(c, '#141c4a', 203, 68, 13);
 });
+
+// silueta baja de Maracaibo al fondo del Puente sobre el Lago (1 malla, se funde con la niebla)
+function siluetaMaracaibo() {
+  const mapa = lienzo(512, 128, c => {
+    const niebla = c.createLinearGradient(0, 68, 0, 128);
+    niebla.addColorStop(0, 'rgba(140, 182, 208, 0)');
+    niebla.addColorStop(1, 'rgba(182, 218, 236, 0.72)');
+    c.fillStyle = niebla; c.fillRect(0, 68, 512, 60);
+    // perfiles de edificios bajos, torres y palmeras en la costa lejana
+    for (let x = 0; x < 512; x += 9) {
+      const h = 14 + ((x * 37) % 19) + (x % 63 === 0 ? 22 : x % 45 === 0 ? 14 : 0);
+      const w = 7 + ((x * 13) % 7);
+      const y = 122 - h;
+      rect(c, x % 2 ? '#6e97b2' : '#7ba3bd', x, y, w, h);
+      if (h > 28) rect(c, '#5f89a5', x + 1, y - 5, Math.max(3, w - 2), 6);
+    }
+    // palmeras bajas a lo largo de la orilla
+    for (let x = 14; x < 500; x += 28) {
+      const py = 104 + ((x * 11) % 8);
+      rect(c, '#5b849e', x, py, 2, 18);
+      circulo(c, '#5f89a4', x + 1, py, 5);
+      circulo(c, '#6b94ae', x - 3, py + 2, 3.2);
+      circulo(c, '#6b94ae', x + 5, py + 2, 3.2);
+    }
+    // velo suave abajo para fundir la base con el agua y la niebla
+    const velo = c.createLinearGradient(0, 106, 0, 128);
+    velo.addColorStop(0, 'rgba(196, 228, 244, 0)');
+    velo.addColorStop(1, 'rgba(214, 238, 247, 0.85)');
+    c.fillStyle = velo; c.fillRect(0, 106, 512, 22);
+  });
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(240, 22),
+    new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false })
+  );
+  m.position.set(0, AGUA + 9.5, -88);
+  return m;
+}
+
+// resplandor de ciudad en el horizonte de URBE de noche (1 malla, oculta en modo ahorro)
+function resplandorUrbe() {
+  const mapa = lienzo(256, 64, c => {
+    const g = c.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, 'rgba(120, 60, 175, 0)');
+    g.addColorStop(0.55, 'rgba(176, 78, 188, 0.28)');
+    g.addColorStop(0.85, 'rgba(255, 132, 86, 0.45)');
+    g.addColorStop(1, 'rgba(255, 168, 108, 0.12)');
+    c.fillStyle = g; c.fillRect(0, 0, 256, 64);
+    for (let x = 4; x < 252; x += 6) {
+      const y = 48 + ((x * 19) % 10);
+      circulo(c, x % 18 === 0 ? 'rgba(90, 230, 255, 0.55)' : 'rgba(255, 195, 120, 0.55)', x, y, 1.3);
+    }
+  });
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 30),
+    new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+  );
+  m.position.set(0, 7.5, -90);
+  m.userData.enAhorro = false;
+  return m;
+}
 
 // Mapa de normales para el agua del lago: si `USAR_NORMALES_ARCHIVO` está activo y existe
 // `modelos/agua/normales.jpg`, lo carga; mientras tanto genera uno continuo sin rayas repetidas ni 404
 const RUTA_NORMALES_AGUA = 'modelos/agua/normales.jpg';
-const USAR_NORMALES_ARCHIVO = false;
+const USAR_NORMALES_ARCHIVO = true;
 function normalesAguaPrueba() {
   const N = 256, c = document.createElement('canvas');
   c.width = c.height = N;
@@ -400,28 +471,41 @@ function normalesAguaPrueba() {
   t.colorSpace = THREE.NoColorSpace;
   return t;
 }
-function crearMaterialAgua(normales, tiempoUniform) {
+function crearMaterialAgua(normales, tiempoUniform, avanceUniform) {
   const mat = new THREE.MeshPhongMaterial({
-    color: 0x0f6278,
-    specular: 0xfff3d1,
-    shininess: 115,
+    color: 0x0b5870,
+    specular: 0xd8ecff,
+    shininess: 64,
     normalMap: normales,
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    normalScale: new THREE.Vector2(0.34, 0.34),
   });
   mat.onBeforeCompile = s => {
     s.uniforms.aguaTiempo = tiempoUniform;
-    s.fragmentShader = `uniform float aguaTiempo;\n${s.fragmentShader}`
+    s.uniforms.aguaAvance = avanceUniform;
+    s.vertexShader = `varying vec2 vAguaMundo;\n${s.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAguaMundo = position.xz;');
+    s.fragmentShader = `uniform float aguaTiempo;\nuniform float aguaAvance;\nvarying vec2 vAguaMundo;\n${s.fragmentShader}`
       .replace('#include <normal_fragment_maps>', `
-        vec3 mapN1 = texture2D( normalMap, vNormalMapUv + aguaTiempo * vec2( 0.028, 0.044 ) ).xyz * 2.0 - 1.0;
-        vec3 mapN2 = texture2D( normalMap, vNormalMapUv * 1.41 + aguaTiempo * vec2( -0.022, 0.035 ) ).xyz * 2.0 - 1.0;
+        vec2 uvMundo = vNormalMapUv + vec2( 0.0, aguaAvance );
+        vec2 uvAgua1 = uvMundo + aguaTiempo * vec2( 0.012, 0.018 );
+        vec2 uvAgua2 = vec2( uvMundo.x * 0.80 - uvMundo.y * 0.26, uvMundo.x * 0.26 + uvMundo.y * 0.80 ) * 1.48 + aguaTiempo * vec2( -0.010, 0.014 );
+        vec3 mapN1 = texture2D( normalMap, uvAgua1 ).xyz * 2.0 - 1.0;
+        vec3 mapN2 = texture2D( normalMap, uvAgua2 ).xyz * 2.0 - 1.0;
         vec3 mapN = normalize( vec3( (mapN1.xy + mapN2.xy) * normalScale, 1.0 ) );
         normal = normalize( tbn * mapN );`)
       .replace('#include <opaque_fragment>', `
-        float fresnel = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-        outgoingLight = mix( outgoingLight, vec3( 0.62, 0.85, 0.96 ), fresnel * 0.68 );
+        float profundidad = smoothstep( 10.0, 56.0, abs( vAguaMundo.x ) );
+        outgoingLight *= mix( vec3( 1.06, 1.12, 1.08 ), vec3( 0.62, 0.78, 0.90 ), profundidad );
+        float fresnel = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.4 );
+        #ifdef USE_FOG
+          vec3 cieloReflejo = mix( fogColor, fogColor * 0.85 + vec3( 0.08, 0.14, 0.20 ), 0.35 );
+        #else
+          vec3 cieloReflejo = vec3( 0.56, 0.80, 0.92 );
+        #endif
+        outgoingLight = mix( outgoingLight, cieloReflejo, fresnel * 0.58 );
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'aguaLagoV1';
+  mat.customProgramCacheKey = () => 'aguaLagoV3';
   return mat;
 }
 
@@ -434,15 +518,17 @@ export function crearEscenarios(escena) {
   const FRENTE = 15, FONDO = -125;
   const corren = [];
   const aguaTiempo = { value: 0 };
+  const aguaAvance = { value: 0 };
   function lago(g, ancho, largo, y, baldosa) {
     const geo = new THREE.PlaneGeometry(ancho, largo, 6, Math.ceil(largo / 4)).rotateX(-PI / 2);
     const normales = normalesAguaPrueba();
     normales.repeat.set(ancho / baldosa, largo / baldosa);
-    const matRica = crearMaterialAgua(normales, aguaTiempo);
+    const matRica = crearMaterialAgua(normales, aguaTiempo, aguaAvance);
     // deja listo para usar `modelos/agua/normales.jpg` cuando se active la bandera
     if (USAR_NORMALES_ARCHIVO) new THREE.TextureLoader().load(RUTA_NORMALES_AGUA, tex => {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.NoColorSpace;
+      tex.anisotropy = 4;
       tex.repeat.copy(normales.repeat);
       matRica.normalMap = tex;
       matRica.needsUpdate = true;
@@ -458,7 +544,7 @@ export function crearEscenarios(escena) {
     const m = grupo(rica, simple);
     m.position.set(0, y, -55);
     g.add(m);
-    corren.push({ g, m, mapa: normales, baldosa, largo, corrido: 0, cerca: FRENTE, hondo: true });
+    corren.push({ g, m, mapa: mapaSimple, avance: aguaAvance, baldosa, largo, corrido: 0, cerca: FRENTE, hondo: true });
   }
   function piso(g, nombre, ancho, largo, y, baldosa) {
     const mapa = lienzo(256, 256, PISOS[nombre]);
@@ -487,7 +573,8 @@ export function crearEscenarios(escena) {
   // en el orden del recorrido: Puente, Paseo, Casco Central y URBE de noche
   const temas = [
     { cielo: ['#2b7fd0', '#7cc3ee', '#d6eef7'], nube: '#ffffffe6', armar(g) {
-      lago(g, 240, 200, AGUA, 26);
+      lago(g, 240, 200, AGUA, 56);
+      g.add(siluetaMaracaibo());
       piso(g, 'asfalto', 7.8, 140, 0, 7.8);
       for (const i of reparto(20)) poner(g, barrera(), 0, 8 - i * 6);
       for (const i of reparto(3)) poner(g, torre(), 0, -22 - i * 40);
@@ -553,6 +640,7 @@ export function crearEscenarios(escena) {
     } },
     // URBE de noche: el mismo campus con ventanas encendidas, faroles con halo, letreros de neón y cielo estrellado
     { cielo: ['#050818', '#141c4a', '#262c66'], noche: true, armar(g) {
+      g.add(resplandorUrbe());
       piso(g, 'plazaUrbe', 120, 200, -0.06, 9);
       piso(g, 'baldosas', 7.4, 140, 0, 7.4);
       for (const i of reparto(12)) for (const s of LADOS) {
@@ -674,7 +762,9 @@ export function crearEscenarios(escena) {
       }
       for (const p of corren) {
         p.corrido = (p.corrido + d / p.baldosa) % 1;
-        p.mapa.offset.y = (p.corrido + (FRENTE - p.cerca) / p.baldosa) % 1;
+        const off = (p.corrido + (FRENTE - p.cerca) / p.baldosa) % 1;
+        if (p.avance) p.avance.value = off;
+        p.mapa.offset.y = off;
       }
       if (destino >= 0) {
         if (corte > FRENTE + 5) mostrar(destino + 1); // todo lo viejo ya quedó detrás de la cámara

@@ -1,6 +1,7 @@
 // Lo que se mueve en los escenarios: aves, banderas, carros, lanchas, vallas con memes y el túnel
 import * as THREE from 'three';
-import { B, pieza } from './piezas.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { B, pieza, pintar } from './piezas.js';
 import { modelo } from './modelos3d.js';
 
 // altura del agua del lago: casi bajo el puente, para que se vea por encima de la baranda en un celular vertical
@@ -37,18 +38,60 @@ export function poblar(grupos, poner, letrero) {
     poner(g, valla(VALLAS[i * 2 + 1], 1, sube), 6.4, -76);
   });
 
-  // bandadas que cruzan el cielo aleteando
-  const ala = new THREE.PlaneGeometry(0.75, 0.2).rotateX(-Math.PI / 2).translate(0.37, 0, 0);
-  const plumas = new THREE.MeshBasicMaterial({ color: 0x26303d, side: THREE.DoubleSide });
-  // pelícanos sobre el lago
-  const pelicanos = grupo(...[[0, 0, 0], [-3.2, -0.8, -2], [3.4, 0.5, -3.5]].map(([x, y, z]) => {
+  // pelícanos sobre el lago: baten las alas desde el hombro con punta retrasada, alternan planeo y siguen una ruta curva inclinándose al girar
+  const pelicanoAlas = (raiz, uniforme) => {
+    raiz.traverse(malla => {
+      if (!malla.isMesh) return;
+      malla.material = malla.material.clone();
+      malla.material.onBeforeCompile = s => {
+        s.uniforms.uPelicano = uniforme;
+        s.vertexShader = `uniform vec3 uPelicano;\n${s.vertexShader}`
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            float ax = abs(transformed.x);
+            if (ax > 0.16) {
+              float s = sign(transformed.x);
+              float tramo = clamp((ax - 0.16) / 0.84, 0.0, 1.0);
+              float ang = sin(uPelicano.x - tramo * 1.45) * 0.48 * uPelicano.y + 0.08 * (1.0 - uPelicano.y);
+              float dx = ax - 0.16, dy = transformed.y - 0.04;
+              float c = cos(ang), sn = sin(ang);
+              transformed.x = s * (0.16 + dx * c - dy * sn);
+              transformed.y = 0.04 + dx * sn + dy * c;
+            }`);
+      };
+      malla.material.customProgramCacheKey = () => 'pelicanoAleteoV1';
+    });
+  };
+  const pelicanos = new THREE.Group();
+  [
+    { ox: 0, oy: 0, oz: 0, ritmo: 5.8, fase: 0.2, extra: false },
+    { ox: -3.2, oy: -0.7, oz: -2.2, ritmo: 6.4, fase: 2.1, extra: false },
+    { ox: 3.4, oy: 0.5, oz: -3.5, ritmo: 5.3, fase: 4.0, extra: true },
+  ].forEach(({ ox, oy, oz, ritmo, fase, extra }, i) => {
     const ave = modelo('pelicano', { ancho: 2, centrado: true });
-    ave.position.set(x, y, z);
-    animados.push(t => { ave.position.y = y + Math.sin(t * 2.2 + x) * 0.35; ave.rotation.z = Math.sin(t * 3 + z) * 0.16; });
-    return ave;
-  }));
+    const u = { value: new THREE.Vector3(0, 1, 0) };
+    pelicanoAlas(ave, u);
+    if (extra) ave.userData.enAhorro = false; // en modo ahorro vuelan 2 pelícanos
+    ave.position.set(ox, oy, oz);
+    pelicanos.add(ave);
+    animados.push(t => {
+      if (quietud.matches) { u.value.set(fase, 0, 0); return; }
+      const ciclo = Math.sin(t * 0.55 + fase);
+      const bate = THREE.MathUtils.smoothstep(ciclo, -0.35, 0.35);
+      u.value.set(t * ritmo + fase, bate, 0);
+      ave.position.y = oy + Math.sin(t * 1.5 + i * 1.9) * 0.32;
+      ave.rotation.z = Math.sin(t * 1.1 + i * 2.3) * 0.12;
+    });
+  });
   puente.add(pelicanos);
-  animados.push(t => pelicanos.position.set(28 - ((t * 2.6) % 56), 8.6, -34));
+  animados.push(t => {
+    pelicanos.visible = !quietud.matches;
+    if (quietud.matches) return;
+    const a = (t * 0.14) % (Math.PI * 2);
+    const x = Math.cos(a) * 24, z = -36 + Math.sin(a * 2) * 10, y = 8.8 + Math.sin(a * 3) * 0.7;
+    const dx = -Math.sin(a) * 24 * 0.14, dz = Math.cos(a * 2) * 20 * 0.14;
+    pelicanos.position.set(x, y, z);
+    pelicanos.rotation.set(0, Math.atan2(dx, dz), -Math.cos(a * 2) * 0.16, 'YXZ');
+  });
 
   // espuma suave en el agua alrededor de las lanchas (a ras de agua; en Ahorro se oculta)
   const aroEspuma = () => {
@@ -92,19 +135,84 @@ export function poblar(grupos, poner, letrero) {
     }
   });
 
+  // bandadas 3D que cruzan el cielo en Paseo y Casco: cuerpo, cabeza, pico, cola y alas articuladas (1 llamada de dibujo por bandada)
+  const trozoAve = (w, h, d, color, x = 0, y = 0, z = 0, segX = 1, giro) =>
+    pintar(new THREE.BoxGeometry(w, h, d, segX, 1, 1), color, x, y, z, giro);
+  const aveBandadaGeo = mergeGeometries([
+    trozoAve(0.11, 0.1, 0.42, 0x263242, 0, 0, 0),
+    trozoAve(0.08, 0.08, 0.15, 0x314054, 0, 0.03, 0.24),
+    trozoAve(0.045, 0.035, 0.11, 0xe8b84b, 0, 0.02, 0.35),
+    trozoAve(0.16, 0.022, 0.18, 0x1c2532, 0, 0.01, -0.26, 1, [0.1, 0, 0]),
+    ...[-1, 1].flatMap(s => [
+      trozoAve(0.32, 0.022, 0.18, 0x324256, s * 0.21, 0.02, 0.02, 3),
+      trozoAve(0.34, 0.018, 0.12, 0x222c3a, s * 0.52, 0.02, -0.02, 3),
+    ]),
+  ]);
+  const bandadaTiempo = { value: 0 };
+  const matBandada = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  matBandada.onBeforeCompile = s => {
+    s.uniforms.uAveTiempo = bandadaTiempo;
+    s.vertexShader = `uniform float uAveTiempo;\nattribute vec3 aAve;\n${s.vertexShader}`
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float ax = abs(transformed.x);
+        if (ax > 0.06) {
+          float s = sign(transformed.x);
+          float tramo = clamp((ax - 0.06) / 0.63, 0.0, 1.0);
+          float bate = smoothstep(-0.35, 0.25, sin(uAveTiempo * 0.45 + aAve.x * 1.7));
+          float ang = sin(uAveTiempo * aAve.y + aAve.x - tramo * 1.5) * 0.56 * bate + 0.11 * (1.0 - bate);
+          float dx = ax - 0.06, dy = transformed.y - 0.02;
+          float c = cos(ang), sn = sin(ang);
+          transformed.x = s * (0.06 + dx * c - dy * sn);
+          transformed.y = 0.02 + dx * sn + dy * c;
+        }`);
+  };
+  matBandada.customProgramCacheKey = () => 'bandadaVueloV1';
+  const mAve = new THREE.Matrix4(), qAve = new THREE.Quaternion(), pAve = new THREE.Vector3(), eAve = new THREE.Vector3(), euAve = new THREE.Euler(0, 0, 0, 'YXZ');
   grupos.forEach((g, k) => {
     if (g === puente || g === urbe) return; // en el lago van los pelícanos; de noche no hay bandadas
-    const bandada = new THREE.Group();
-    for (const i of reparto(6)) {
-      const izquierda = new THREE.Mesh(ala, plumas), derecha = new THREE.Mesh(ala, plumas);
-      izquierda.scale.x = -1;
-      const ave = grupo(izquierda, derecha);
-      ave.position.set(Math.abs(i - 2.5) * 1.5, (i % 3) * 0.55, (i - 2.5) * 1.4);
-      bandada.add(ave);
-      animados.push(t => { const a = Math.sin(t * 9 + i * 1.7) * 0.6; derecha.rotation.z = a; izquierda.rotation.z = -a; });
-    }
+    const armarMalla = (n, enAhorro, offset) => {
+      const geo = aveBandadaGeo.clone();
+      const attr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        attr[i * 3] = (i + offset) * 1.7 + k * 2.3;
+        attr[i * 3 + 1] = 8.2 + ((i + offset) % 3) * 1.6;
+        attr[i * 3 + 2] = 0.9 + ((i + offset) % 3) * 0.1;
+      }
+      geo.setAttribute('aAve', new THREE.InstancedBufferAttribute(attr, 3));
+      const m = new THREE.InstancedMesh(geo, matBandada, n);
+      m.frustumCulled = false;
+      if (!enAhorro) m.userData.enAhorro = false;
+      return m;
+    };
+    const base = armarMalla(3, true, 0), extra = armarMalla(3, false, 3);
+    const bandada = grupo(base, extra);
     g.add(bandada);
-    animados.push(t => bandada.position.set(((t * 2.2 + k * 17) % 70) - 35, 10.5 + Math.sin(t * 0.8) * 0.6, -42));
+    animados.push(t => {
+      bandada.visible = !quietud.matches;
+      if (quietud.matches) return;
+      bandadaTiempo.value = t;
+      const a = (t * 0.16 + k * 2.1) % (Math.PI * 2);
+      const bx = Math.sin(a) * 24, bz = -42 + Math.sin(a * 2) * 12, by = 10.6 + Math.cos(a * 2) * 0.7;
+      const vx = Math.cos(a) * 24 * 0.16, vz = Math.cos(a * 2) * 24 * 0.16;
+      const rumbo = Math.atan2(vx, vz), ladeo = -Math.cos(a * 2) * 0.2;
+      const actualizar = (malla, offset) => {
+        if (!malla.visible) return;
+        for (let i = 0; i < malla.count; i++) {
+          const idx = i + offset, lado = idx % 2 ? 1 : -1, fila = Math.floor(idx / 2);
+          const lx = lado * (1.2 + fila * 1.35) + Math.sin(t * 1.3 + idx) * 0.35;
+          const ly = fila * 0.45 + Math.sin(t * 2.1 + idx * 1.4) * 0.25;
+          const lz = -fila * 1.5 - (idx % 2) * 0.5;
+          euAve.set(Math.cos(t * 2.1 + idx * 1.4) * 0.08, rumbo, ladeo + Math.sin(t * 1.5 + idx) * 0.07);
+          qAve.setFromEuler(euAve);
+          pAve.set(bx + lx, by + ly, bz + lz);
+          eAve.setScalar(0.9 + (idx % 3) * 0.12);
+          malla.setMatrixAt(i, mAve.compose(pAve, qAve, eAve));
+        }
+        malla.instanceMatrix.needsUpdate = true;
+      };
+      actualizar(base, 0);
+      actualizar(extra, 3);
+    });
   });
 
   // banderas de Venezuela que ondean, en el Paseo y el Casco (de noche no se verían)

@@ -23,6 +23,9 @@ audio/musica/*vbr.mp3
 !modelos/rehornear.py
 !modelos/pose_empanada.py
 !modelos/repesar.py
+!modelos/agua/
+!modelos/agua/normales.jpg
+!modelos/agua/creditos.md
 !modelos/props/
 !modelos/props/*.glb
 !modelos/historia/

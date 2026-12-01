@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PUNTOS_POR_SEGUNDO, NIVELES, MEJORAS, PRECIOS, PRECIO_TABLA, PRECIO_VENTAJA, VENTAJA, ALTURA_TRAMPOLIN, DURA_TABLA, duracionDe, leerMejoras, comprar, nivelDe, loQueFalto, faltaMarca, AVISO_MARCA, choca, COMBO, premioRaspando, premioCaja, FICHAS_JEFE, ladeoCamara, aperturaDe, sacudida, DEFORMA, deformacion, pisoBajo, RACHA, siguienteRacha, graciaAlAterrizar, reintentaConEspacio, alturaCamara, DESLIZ, restoDesliz, pisada, CAIDA_ALTA, caidaRapida, resumenCuadros, nitidez, vigilarFluidez, estallidoDe, PLAZO_REVIVIR, restoRevivir, velocidadReal, cruza, ANCHO, SEGUIR, SALTO, GRAVEDAD, IMPULSO, BAJADA, velocidadDe, volar, duracionSalto, zancadaDe, SPRINT, ladeoCuerpo, seguirCamara, zDeChoque, seApoya, VUELO, vueloChoque, COYOTE, puedeSaltar, premioRacha, RACHA_LARGA, hayFuegos, gestoNuevo, pasarGesto, porUnPelo, resumenCarrera, trotePerro, brincoPerro, caidaChapa } from './logica.js';
+import { PUNTOS_POR_SEGUNDO, NIVELES, MEJORAS, PRECIOS, PRECIO_TABLA, PRECIO_VENTAJA, VENTAJA, CAMARA_LENTA, ALTURA_TRAMPOLIN, DURA_TABLA, duracionDe, leerMejoras, comprar, nivelDe, loQueFalto, faltaMarca, AVISO_MARCA, choca, COMBO, premioRaspando, premioCaja, FICHAS_JEFE, ladeoCamara, aperturaDe, sacudida, DEFORMA, deformacion, pisoBajo, RACHA, siguienteRacha, graciaAlAterrizar, reintentaConEspacio, alturaCamara, DESLIZ, restoDesliz, pisada, CAIDA_ALTA, caidaRapida, resumenCuadros, nitidez, vigilarFluidez, estallidoDe, PLAZO_REVIVIR, restoRevivir, velocidadReal, cruza, ANCHO, SEGUIR, SALTO, GRAVEDAD, IMPULSO, BAJADA, velocidadDe, volar, duracionSalto, zancadaDe, SPRINT, ladeoCuerpo, seguirCamara, zDeChoque, seApoya, VUELO, vueloChoque, COYOTE, puedeSaltar, premioRacha, RACHA_LARGA, hayFuegos, gestoNuevo, pasarGesto, porUnPelo, trotePerro, brincoPerro, caidaChapa } from './logica.js';
 import { TECHO, techoDe, FACTOR_MOVIL, CALMA, calentamiento, contacto, siguienteTramo, arcoZapatos, vehiculos, MALTA_DESDE, aLimpiar, RADIO_TABLA, huecoDe, PRIMER_EVENTO } from './tramos.js';
-import { conjunto, multiplicador, palabraDe, leerMetas, avanzar, recogerLetra, abrirCaja, costoRevivir, PRECIO_MALTA, comprarMalta, cobrarDiario, lograr, LOGROS, DIARIO, DISENOS, eventoDe, elegirDiseno, ESTELAS, elegirEstela, avanzarEvento, cobrarEvento, LOGRO_RACHA, LOGRO_PELOS, anotarPartida, anotarInfinito, infinitoAbierto, EMPANADAS, elegirEmpanada, anotarRecord, fechaDe } from './metas.js';
-import { TABLAS_NUEVAS, tablaDiseno, TIRADOS, valla, buseta, larga, rampa, marca, chapa, hueco, callejero, trampolin, PODERES, busCruza, malta, BUSETAS, carro, cava, charco, luzCruce } from './piezas.js';
+import { conjunto, multiplicador, palabraDe, leerMetas, avanzar, recogerLetra, abrirCaja, costoRevivir, PRECIO_MALTA, comprarMalta, cobrarDiario, lograr, LOGROS, DIARIO, DISENOS, eventoDe, elegirDiseno, ESTELAS, elegirEstela, avanzarEvento, cobrarEvento, LOGRO_RACHA, LOGRO_PELOS, anotarPartida, anotarInfinito, infinitoAbierto, EMPANADAS, elegirEmpanada, anotarRecord, fechaDe, CAJAS, PRIMERA_CAJA, CAJA_CADA, sorteoCaja, abrirPendiente } from './metas.js';
+import { TABLAS_NUEVAS, tablaDiseno, TIRADOS, valla, buseta, larga, rampa, marca, chapa, hueco, callejero, trampolin, PODERES, busCruza, malta, cofre, BUSETAS, carro, cava, charco, luzCruce } from './piezas.js';
 import { giroDe, maniobra, destella, LUZ } from './ruedas.js';
 import { factorDe, estorba, conModelo, BUS_RUEDAS, MOTO, ACERCA, LARGO_SUELTO, FRENTE_SUELTO, techoSuelto } from './marcha.js';
 import { buscarCorte, iniciar, avanzarCorte, ventana } from './cortes.js';
@@ -16,17 +16,21 @@ import { crearEfectos } from './efectos.js';
 import { crearDistintivos } from './poderes.js';
 import { sombra, sombraGuia, contorno, curvaLado, luzNoche } from './graficos.js';
 import { modoCurva, hayCurva, nuevaCurva, avanzarCurva } from './curva.js';
-import { sonidos, activar, callar, estaMudo, alternarMudo, sfxCargados } from './sonido.js';
+import { sonidos, activar, callar, estaMudo, alternarMudo, sfxCargados, motor } from './sonido.js';
 import { musica, decir, callarVoz, precargarAudio, estadoMusica } from './musica.js';
 import { VOCES } from './voces.js';
 import { VINETAS, CAPITULOS, FINAL, imagenDe, ALBUM, estampaAbierta, estampas } from './historia.js';
+import { PLANOS, encuadreMenu, posePerro } from './menu.js';
+import { quietos } from './perros.js';
+import { crearApertura } from './apertura.js';
+import { crearVitrina } from './tienda3d.js';
 import { COSTADO, MONTAR, LADEO, GROSOR, PLANTA, OLA, GIRO, ola, montar, ladeoEmpanada } from './empanada.js';
 import { peligros, elegirCarril, acrobacia, MIRA_PASEO, tiroDe, SUELTA, FIN, panicoDe, ZANCADA, CAMBIO_DURA, FUNDIDO, FASE_CAMBIO, acercar, pesosBana, tanda, esperaTiro, libreEn, TIRA_DESDE, patronCarita, zigzag, CARITA_ALTA, enEvento } from './bana.js';
 import { sortearTruco, inclinacionTabla, trucoTabla, culebra, CULEBREA } from './tablas.js';
 import { FESTEJO, velocidadInfinito, enVuelta, climaInfinito, proximoToken, CERCA_TOKEN, seEscapa, INTRO_TOKEN, introToken } from './infinito.js';
 import { tokenPirata, animarToken } from './token.js';
 
-const VERSION = 107;       //se ve en el menú: sirve para saber si el celular ya cargó los cambios
+const VERSION = 114;       //se ve en el menú: sirve para saber si el celular ya cargó los cambios
 const DESLIZADA = 45;        // píxeles que debe recorrer el dedo para contar como movimiento
 const ESQUIVE = 0.38;        // segundos que dura la animación de cambiar de carril
 // carril, salto y bajada rápida vienen de logica.js (los mismos que usa la simulación de simular.js)
@@ -286,6 +290,7 @@ function crear(o) {
     : o.clase === 'chapa' ? chapa()
     : o.clase === 'letra' ? letraSuelta(o.tipo)
     : o.clase === 'malta' ? malta()
+    : o.clase === 'cofre' ? cofre(o.tipo)
     : o.clase === 'token' ? tokenPirata()
     : o.clase === 'ficha' ? PODERES.verity()
     : o.clase === 'trampolin' ? trampolin()
@@ -493,14 +498,13 @@ async function cargar() {
   tabla = new THREE.Group();
   tabla.visible = false;
   escena.add(tabla);
-  const [correr, cascadeur, extra, trucos, esquives, nuevas, deTabla, villano, banaClips, burla, piks, ganda, ...quietos] = await Promise.all(['homer/homer_correr', 'homer/homer_cascadeur', 'homer/homer_extra', 'homer/homer_trucos', 'homer/homer_esquive', 'homer/homer_anim2', 'homer/homer_tabla', 'bana/bana_correr', 'bana/bana_cascadeur', 'bana/bana_burla', 'piks/piks_correr', 'ganda/ganda_correr', 'piks/piks_extra', 'ganda/ganda_extra']
+  const [correr, cascadeur, extra, trucos, esquives, nuevas, deTabla, villano, banaClips, burla, piks, ganda] = await Promise.all(['homer/homer_correr', 'homer/homer_cascadeur', 'homer/homer_extra', 'homer/homer_trucos', 'homer/homer_esquive', 'homer/homer_anim2', 'homer/homer_tabla', 'bana/bana_correr', 'bana/bana_cascadeur', 'bana/bana_burla', 'piks/piks_correr', 'ganda/ganda_correr']
     .map(n => loader.loadAsync(`modelos/${n}.glb`)));
   [piks, ganda].forEach((gltf, i) => {
     const m = vestir(perros[i].grupo, gltf);
-    const accion = (lista, patron) => m.clipAction(lista.find(c => patron.test(c.name)));
-    perros[i].acciones = {
-      correr: m.clipAction(gltf.animations[0]), reposo: accion(quietos[i].animations, /idle/i), cola: accion(quietos[i].animations, /wag/i),
-    };
+    const clips = quietos(m, gltf.scene, gltf.animations[0]);
+    perros[i].acciones = { correr: m.clipAction(gltf.animations[0]), ...Object.fromEntries(Object.entries(clips).map(([id, c]) => [id, m.clipAction(c)])) };
+    perros[i].acciones.reposo.time = i * 1.3; // que no se muevan a la vez
     perros[i].acciones.correr.play();
     perros[i].modelo = gltf.scene;
     mezcladoresPerros.push(m);
@@ -623,9 +627,11 @@ function esquivar(lado) {
   cambio.lado = lado;
   for (const a of animBana[lado]) a.reset().play();
 }
+const ZANCADA_HOMER = 0.533; // segundos del ciclo de Run_Sprint
 // antes de su mezclador, en cada cuadro en que corre: cuánto pesa cada clip y a qué ritmo va
 function mezclarBana(dt) {
-  const calma = quietud.matches, paso = 1 + 0.44 * j.pesoPanico; // en pánico corre más rápido
+  // sus piernas van a la misma cadencia que las de Homer (su ciclo es más largo); en pánico, un poco más
+  const calma = quietud.matches, paso = Math.min(2.7, zancadaDe(j.velocidad) * SPRINT.ritmo * ZANCADA / ZANCADA_HOMER) * (1 + 0.15 * j.pesoPanico);
   for (const lado of ['izq', 'der']) cambio[lado] = acercar(cambio[lado], cambio.lado === lado && animBana[lado][0].time < CAMBIO_DURA - FUNDIDO ? 1 : 0, dt);
   pesosBana(j.atras, j.pesoPanico, cambio.izq, cambio.der, pesos);
   for (const id in BANA_PARTES) {
@@ -684,10 +690,10 @@ function banaCorre() {
 }
 function perrosHacen(nombre) {
   for (const { acciones, modelo: cuerpo } of perros) {
-    // las animaciones quietas del catálogo miran al lado contrario que la carrera
-    cuerpo.rotation.y = nombre === 'correr' ? Math.PI : 0;
+    cuerpo.rotation.y = Math.PI;
     for (const a of Object.values(acciones)) a.stop();
     acciones[nombre].reset().play();
+    if (nombre !== 'correr') acciones[nombre].time = cuerpo.id % 7 * 0.45; // cada uno a su compás
   }
 }
 
@@ -761,7 +767,8 @@ function brincar(dt) {
   relojPerros += dt;
   const celebra = j ? j.festejo > 0 : $('pantalla').dataset.modo === 'victoria';
   const corre = !!j && j.muerto === undefined && !(j.intro > 0) && !(j.salida > 0);
-  perros.forEach((p, i) => { p.modelo.position.y = cuento || !(celebra || corre) ? 0 : brincoPerro(relojPerros, i, celebra, quietud.matches); });
+  const vivos = celebra || corre; // en la portada los brincos los pone menu.js
+  perros.forEach((p, i) => { p.modelo.position.y = cuento || !vivos ? 0 : brincoPerro(relojPerros, i, celebra, quietud.matches); });
 }
 
 // ---------- progreso guardado ----------
@@ -781,7 +788,7 @@ function guardar() {
 function aviso(texto, segundos = 3) {
   $('bana').textContent = texto;
   $('bana').hidden = false;
-  j.frase = segundos;
+  if (j) j.frase = segundos;
 }
 // alguien dice algo propio de ese momento (solo voz, sin globo de texto)
 function hablar(quien, momento, { prioridad = 1 } = {}) {
@@ -802,8 +809,9 @@ function premiar(motivo) {
   aviso(`${motivo} Caja sorpresa: ${premio}`, 4);
   sonidos.mision();
 }
-function sumar(id, cantidad) {
-  if (avanzarEvento(metas, id, cantidad)) { guardar(); aviso('¡Evento semanal cumplido! Cobra el premio en Misiones'); sonidos.mision(); }
+// cantidad: lo que ve la misión; delta: lo que se acumula en el evento de la semana
+function sumar(id, cantidad, delta = cantidad) {
+  if (avanzarEvento(metas, id, delta)) { guardar(); aviso('¡Evento semanal cumplido! Cobra el premio en Misiones'); sonidos.mision(); }
   const { cumplidas, completo } = avanzar(metas, id, cantidad);
   if (!cumplidas.length) return;
   guardar();
@@ -811,6 +819,19 @@ function sumar(id, cantidad) {
   else { aviso(`Misión cumplida: ${cumplidas[0]}`); sonidos.mision(); }
 }
 
+// misiones «en una partida»: se les manda el total de la carrera
+function llevar(id, delta = 1) {
+  const hechos = j.hechos ??= {};
+  sumar(id, hechos[id] = (hechos[id] ?? 0) + delta, delta);
+  return hechos[id];
+}
+// metros seguidos haciendo algo; avisa solo cuando cambia el metro entero (esto corre en cada cuadro)
+function tramoSeguido(id, avance, meta, logro) {
+  const hechos = j.hechos ??= {}, antes = hechos[id] ?? 0, ahora = hechos[id] = antes + avance, metros = Math.floor(ahora);
+  if (metros === Math.floor(antes)) return;
+  sumar(id, metros, 0);
+  if (metros >= meta) ganarLogro(logro);
+}
 function ganarLogro(id) {
   const logro = lograr(metas, id);
   if (!logro) return;
@@ -822,6 +843,7 @@ function ganarLogro(id) {
 // ---------- pantallas ----------
 // en el menú Homer mira a la cámara; jugando, la cámara va detrás
 function encuadrar(menu) {
+  dejarPortada();
   camara.fov = menu ? 62 : 60;
   camara.updateProjectionMatrix();
   homer.rotation.set(0, menu ? Math.PI : 0, 0);
@@ -829,6 +851,92 @@ function encuadrar(menu) {
   anim.correr.timeScale = SPRINT.ritmo;
   if (menu) { camara.position.set(0, 1.9, 4.8); camara.lookAt(0, 0.75, 0); }
   else { camara.position.copy(CAMARA); camara.lookAt(0, MIRA_Y, -6); }
+}
+// la portada: planos que se turnan (menu.js). plano: el que está puesto; null fuera del menú
+let plano = null, relojMenu = 0, chispaTabla = 0;
+const pieA = new THREE.Vector3(), pieB = new THREE.Vector3();
+function ponerPlano({ i, plano: p }) {
+  plano = i;
+  mundo.mostrar(p.nivel);
+  homer.position.set(p.x ?? 0, 0, 0);
+  homer.rotation.set(0, p.giro, 0);
+  ponerAnim(p.pose);
+  anim.correr.timeScale = SPRINT.ritmo;
+  tabla.visible = !!p.tabla;
+  if (p.tabla) vestirTabla();
+  bana.visible = !!p.bana;
+  if (p.bana) { banaBurla(); bana.position.set(p.bana[0], 0, p.bana[1]); }
+  perros.forEach(perro => {
+    perro.grupo.visible = !!p.perros;
+    perro.grupo.rotation.order = 'YXZ'; // primero el rumbo y luego el cabeceo de los brincos
+    perro.hace = undefined;
+  });
+}
+function moverPerros(modo, t) {
+  perros.forEach((perro, i) => {
+    const p = posePerro(modo, t, i, quietud.matches);
+    perro.grupo.position.set(p.x, p.y, p.z);
+    perro.grupo.rotation.set(p.cabeceo, p.giro, 0);
+    if (perro.hace === p.anim) return;
+    const nueva = perro.acciones[p.anim], vieja = perro.acciones[perro.hace];
+    if (!vieja) for (const a of Object.values(perro.acciones)) a.stop();
+    perro.modelo.rotation.y = Math.PI;
+    nueva.reset().play();
+    if (vieja) nueva.crossFadeFrom(vieja, 0.18, false);
+    else if (p.anim !== 'correr') nueva.time = i * 1.3; // que no vayan a la par
+    perro.hace = p.anim;
+  });
+}
+// sobre la tabla: flota y serpentea con Homer, y se queda siempre bajo sus pies aunque la animación lo balancee
+function surfearPortada(t, dt) {
+  const calma = quietud.matches, vira = calma ? 0 : Math.sin(t * 1.5);
+  const x = vira * 0.5, alto = 0.34 + (calma ? 0 : Math.sin(t * 2.6) * 0.09);
+  const giro = calma ? 0 : Math.cos(t * 1.5) * -0.3, ladeo = calma ? 0 : Math.cos(t * 1.5) * -0.2;
+  homer.position.set(x, alto, 0);
+  homer.rotation.set(0, giro, ladeo, 'YXZ');
+  homer.updateMatrixWorld(true);
+  dedos[0].getWorldPosition(pieA);
+  dedos[1].getWorldPosition(pieB);
+  const largo = Math.hypot(pieA.x - pieB.x, pieA.z - pieB.z), [delante, detras] = pieA.z < pieB.z ? [pieA, pieB] : [pieB, pieA];
+  const cabecea = THREE.MathUtils.clamp(Math.atan2(delante.y - detras.y, Math.max(largo, 0.35)), -0.3, 0.3);
+  tabla.position.set((pieA.x + pieB.x) / 2, Math.min(pieA.y, pieB.y) - 0.11, (pieA.z + pieB.z) / 2);
+  tabla.rotation.set(-ladeo, Math.PI / 2 + giro, -cabecea, 'YXZ');
+  // chispas que deja atrás
+  if (calma || ahorro || (chispaTabla -= dt) > 0) return;
+  chispaTabla = 0.05;
+  efectos.soltar(azar([0x3dfcff, 0xffd21e, 0xff3fb4]), tabla.position.x, tabla.position.y - 0.05, 0.8, { n: 2, fuerza: 0.7, tam: 0.07, vida: 0.5, haciaAtras: 5, luz: true, estira: 0.12 });
+}
+function portada(dt) {
+  relojMenu += dt;
+  const toca = encuadreMenu(relojMenu, quietud.matches), p = toca.plano;
+  if (toca.i !== plano) {
+    if (plano !== null) $('corte').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' });
+    ponerPlano(toca);
+  }
+  if (p.avanza && !quietud.matches) mundo.avanzar(p.avanza * dt);
+  if (p.tabla) surfearPortada(toca.reloj, dt);
+  if (p.perros) moverPerros(p.perros, toca.reloj);
+  // la caja del menú tapa la mitad de abajo: mirando más abajo, la escena sube en el cuadro (menos en pantallas bajas, donde choca con el título)
+  const sube = innerHeight <= 640 ? 0.4 : 0.5, pulso = quietud.matches ? 0 : Math.sin(relojMenu * 1.7) * 0.025;
+  camara.position.set(toca.camara[0], toca.camara[1] + pulso, toca.camara[2]);
+  camara.lookAt(toca.mira[0], toca.mira[1] - sube, toca.mira[2]);
+}
+// deshace lo que la portada movió, para las demás pantallas y para jugar
+function dejarPortada() {
+  if (plano === null) return;
+  plano = null;
+  mundo.mostrar(1);
+  homer.position.set(0, 0, 0);
+  homer.rotation.set(0, 0, 0, 'XYZ');
+  tabla.visible = bana.visible = false;
+  tabla.rotation.set(0, 0, 0, 'XYZ');
+  for (const p of perros) {
+    p.grupo.visible = false;
+    p.grupo.position.set(p.lado * 1.05, 0, 1);
+    p.grupo.rotation.set(0, 0, 0, 'XYZ');
+  }
+  perrosHacen('correr');
+  ponerAnim('reposo');
 }
 let tokenIntro = null;
 function quitarTokenIntro() {
@@ -839,6 +947,7 @@ function quitarTokenIntro() {
   tokenIntro = null;
 }
 function despejar() {
+  dejarPortada(); // antes que nada: si no, encuadrar() escondía después a Bana
   quitarTokenIntro();
   objetos.forEach(quitar); objetos = [];
   marcaPista.visible = false;
@@ -905,8 +1014,8 @@ function irAlMenu() {
   metas = leerMetas(JSON.stringify(metas)); // por si cambió el día
   despejar();
   encuadrar(true);
-  const baja = innerHeight <= 640; // en pantallas bajas la caja del menú tapa a Homer: se le sube en el cuadro
-  if (baja) camara.lookAt(0, 0.55, 0);
+  const baja = innerHeight <= 640;
+  relojMenu = 0; // la portada empieza por el primer plano
   ponerAnim('reposo');
   const diario = cobrarDiario(metas);
   if (diario) { chapasTotal += diario.chapas; guardar(); sonidos.mision(); }
@@ -917,14 +1026,38 @@ function irAlMenu() {
     ...(!baja && !metas.evento.cobrado && metas.evento.progreso >= eventoDe(metas.evento.semana).meta ? ['🎯 Evento semanal cumplido: cobra el premio en Misiones'] : []),
     `Versión ${VERSION}`,
   ]);
+  $('titulo').replaceChildren(...['Homer', ' ', 'en busca del retro'].map(t => (t === ' ' ? t : Object.assign(document.createElement('span'), { textContent: t }))));
+  portada(0);
+  $('texto').lastChild.before(fichasDe([['Récord', numero(record)], ['Chapas', numero(chapasTotal)], ['Maltas', numero(metas.maltas)], ['Puntos', `x${multiplicador(metas)}`]]));
+  apertura.mostrar(); // las que quedaron sin abrir (salir desde la pausa o cerrar el juego)
+}
+// las cajas de la partida se abren a toques (apertura.js)
+const apertura = crearApertura($('apertura'), {
+  modelo: cofre, nombre: tipo => CAJAS[tipo].nombre, pendientes: () => metas.porAbrir, calma: () => quietud.matches,
+  confeti: n => confeti(n),
+  abrir() {
+    const salio = abrirPendiente(metas);
+    guardar();
+    // la cifra de Maltas de la pantalla de detrás
+    for (const b of $('texto').querySelectorAll('.cifras b')) if (b.firstChild.textContent === 'Maltas') b.lastChild.textContent = numero(metas.maltas);
+    return salio;
+  },
+  sonar(que, cual) {
+    activar();
+    if (que === 'toque') { sonidos.chapa(cual * 3); vibrar(25 * cual); }
+    else { sonidos.poder(); sonidos.record(); vibrar(cual === 'diamante' ? 220 : 120); }
+  },
+});
+// cifras en fichas: [nombre, valor]
+function fichasDe(pares) {
   const cifras = document.createElement('span');
   cifras.className = 'cifras';
-  cifras.append(...[['Récord', numero(record)], ['Chapas', numero(chapasTotal)], ['Maltas', numero(metas.maltas)], ['Puntos', `x${multiplicador(metas)}`]].map(([nombre, valor]) => {
+  cifras.append(...pares.map(([nombre, valor]) => {
     const dato = document.createElement('b');
     dato.append(Object.assign(document.createElement('i'), { textContent: nombre }), ' ', valor);
     return dato;
   }));
-  $('texto').lastChild.before(cifras);
+  return cifras;
 }
 function elemento(titulo, detalle, boton) {
   const li = document.createElement('li'), datos = document.createElement('div');
@@ -975,6 +1108,12 @@ function abrirMisiones() {
   pantalla('misiones', 'Misiones', [`Multiplicador x${multiplicador(metas)}. Cumple las tres para subirlo.`]);
   $('lista').replaceChildren(...listaMisiones());
 }
+const CREDITOS = [
+  ['Música', '«Diggin It Baby» (menú), «Getaway» y «Rock The Beat» (carrera). Los derechos son de sus autores'],
+  ['Poder Verity', '«It’s me, It’s Verity», original de Horror Skunx; recreación MIDI tomada de YouTube'],
+  ['Efectos de sonido', 'Freesound.org, licencia CC0'],
+  ['Textura del agua', '«Lake_N» de Keith333 (OpenGameArt), CC BY 3.0, reducida'],
+];
 function abrirPerfil() {
   musica('menu');
   despejar();
@@ -985,7 +1124,7 @@ function abrirPerfil() {
   $('lista').replaceChildren(...[
     ['Récord', numero(record)], ['Partidas jugadas', numero(s.partidas)], ['Metros recorridos', numero(s.metros)],
     ['Carrera más larga', `${numero(s.mejorMetros)} m`], ['Chapas recogidas', numero(s.chapas)],
-    ['Maltas', numero(metas.maltas)], ['Logros', `${metas.logros.length} de ${LOGROS.length}`], ['Grupos de misiones cumplidos', numero(metas.conjunto)],
+    ['Maltas', numero(metas.maltas)], ['Cajas encontradas', Object.entries(CAJAS).map(([id, c]) => `${c.nombre.replace('Caja ', '')}: ${metas.cajas[id]}`).join(' · ')], ['Logros', `${metas.logros.length} de ${LOGROS.length}`], ['Grupos de misiones cumplidos', numero(metas.conjunto)],
     ['Diseños de tabla', `${metas.disenos.length} de ${DISENOS.length}`], ['Racha del premio diario', `${metas.diario.racha} de ${DIARIO.length}`],
     ['Modo infinito: lo más lejos', `+${numero(metas.infinito.metros)} m`], ['Mejor puntuación con el infinito', numero(metas.infinito.puntos)],
     ['Token Pirata', metas.infinito.tokens ? `☠ Tocado ${numero(metas.infinito.tokens)} ${metas.infinito.tokens === 1 ? 'vez' : 'veces'}` : 'Nunca tocado'],
@@ -997,6 +1136,7 @@ function abrirPerfil() {
   album.setAttribute('aria-label', 'Abrir el Álbum Maracaibo');
   album.addEventListener('click', () => { activar(); abrirAlbum(); });
   $('lista').prepend(elemento('Álbum Maracaibo', `${estampas(metas)} de ${ALBUM.length} estampas`, album), elemento('La historia', 'Cómo empezó todo', ver));
+  $('lista').append(seccion('Créditos'), ...CREDITOS.map(([titulo, detalle]) => elemento(titulo, detalle)));
 }
 // Álbum Maracaibo (historia.js): las estampas abiertas se tocan para verlas en grande, con la carta de la historia
 function abrirAlbum() {
@@ -1079,7 +1219,7 @@ function escenificar(nombre) {
     p.grupo.position.set(x, 0, z);
     p.grupo.rotation.set(0, gesto === 'correr' ? 0 : Math.PI, 0);
     for (const a of Object.values(p.acciones)) a.stop();
-    p.modelo.rotation.y = gesto === 'correr' ? Math.PI : 0;
+    p.modelo.rotation.y = Math.PI;
     p.acciones[gesto].reset().play();
   });
 }
@@ -1140,69 +1280,117 @@ function botonCompra(texto, etiqueta, activo, comprarAlgo, confirmar) {
 }
 function pintarTienda() {
   $('texto').firstChild.textContent = saldo();
-  const poderes = Object.entries(MEJORAS).map(([id, m]) => {
+  const comprar1 = (precio, gastar) => () => {
+    if (chapasTotal < precio) return false;
+    chapasTotal -= precio;
+    gastar();
+    return true;
+  };
+  const poderes = () => Object.entries(MEJORAS).map(([id, m]) => {
     const nivel = mejoras[id], precio = PRECIOS[nivel];
-    return elemento(`${m.nombre} ${'★'.repeat(nivel)}${'☆'.repeat(PRECIOS.length - nivel)}`,
-      `${m.detalle}: ${duracionDe(id, mejoras)} s${precio ? ` → ${duracionDe(id, mejoras) + m.extra} s` : ''}`,
-      botonCompra(precio ? `${precio} chapas` : 'Al máximo', precio ? `Mejorar ${m.nombre} por ${precio} chapas` : `${m.nombre} al máximo`,
+    return casilla(`${m.nombre} ${'★'.repeat(nivel)}${'☆'.repeat(PRECIOS.length - nivel)}`,
+      `${duracionDe(id, mejoras)} s${precio ? ` → ${duracionDe(id, mejoras) + m.extra} s` : ''}`,
+      botonCompra(precio ? `${numero(precio)} chapas` : 'Al máximo', precio ? `Mejorar ${m.nombre} por ${precio} chapas` : `${m.nombre} al máximo`,
         precio && chapasTotal >= precio, () => {
           const compra = comprar(chapasTotal, mejoras, id);
           if (compra) ({ chapas: chapasTotal, niveles: mejoras } = compra);
           return compra;
-        }));
+        }), { clave: `poder ${id}`, hacer: () => PODERES[id](), icono: PODER[id]?.icono });
   });
-  const extra = elemento(`Uso de tabla (tienes ${metas.tablas})`, `Aguanta un choque durante ${DURA_TABLA} s con tu diseño puesto`,
-    botonCompra(`${PRECIO_TABLA} chapas`, `Comprar un uso de tabla por ${PRECIO_TABLA} chapas`, chapasTotal >= PRECIO_TABLA, () => {
-      if (chapasTotal < PRECIO_TABLA) return false;
-      chapasTotal -= PRECIO_TABLA;
-      metas.tablas++;
-      return true;
-    }));
-  const ventaja = elemento(`Ventaja de salida (tienes ${metas.ventajas})`, `Empiezas volando a toda velocidad ${VENTAJA} s`,
-    botonCompra(`${PRECIO_VENTAJA} chapas`, `Comprar una ventaja de salida por ${PRECIO_VENTAJA} chapas`, chapasTotal >= PRECIO_VENTAJA, () => {
-      if (chapasTotal < PRECIO_VENTAJA) return false;
-      chapasTotal -= PRECIO_VENTAJA;
-      metas.ventajas++;
-      return true;
-    }));
-  const botella = elemento(`Malta (tienes ${metas.maltas})`, 'Solo con Maltas se puede revivir',
-    botonCompra(`${numero(PRECIO_MALTA)} chapas`, `Comprar una Malta por ${numero(PRECIO_MALTA)} chapas`, chapasTotal >= PRECIO_MALTA, () => {
-      const nuevo = comprarMalta(metas, chapasTotal);
-      if (nuevo === null) return false;
-      chapasTotal = nuevo;
-      return true;
-    }), 'Sí, comprar');
-  // apariencias: solo cambian cómo se ven. que: 'Tabla' o 'Empanada'
-  const apariencia = (que, enUsoId, compradas, elegir) => ({ id, nombre, precio }) => {
-    const tengo = compradas.includes(id), enUso = enUsoId === id, cual = `${que.toLowerCase()} ${nombre}`;
-    return elemento(que === 'Estela' ? nombre : `${que} ${nombre}`, 'Toca el dibujo para verla',
-      botonCompra(enUso ? 'En uso' : tengo ? 'Usar' : `${numero(precio)} chapas`,
-        enUso ? `La ${cual} está en uso` : tengo ? `Usar la ${cual}` : `Comprar la ${cual} por ${numero(precio)} chapas`,
-        !enUso && (tengo || chapasTotal >= precio), () => {
-          const nuevo = elegir(metas, chapasTotal, id);
-          if (nuevo === null) return false;
-          chapasTotal = nuevo;
-          if (que === 'Tabla' && metas.tablas < 1) aviso('Diseño elegido. Compra «Usos de tabla» arriba para usarla en carrera', 4);
-          return true;
-        }));
-  };
-  // la muestra es un botón: enseña la apariencia puesta, antes de comprarla
-  const conMuestra = (li, texto, estilo, clave, cosa) => {
-    const muestra = Object.assign(document.createElement('button'), { type: 'button', className: 'muestra', textContent: texto });
-    muestra.setAttribute('aria-label', `Ver cómo se ve: ${cosa.nombre}`);
-    muestra.addEventListener('click', () => { activar(); probar(clave, cosa); });
-    Object.assign(muestra.style, estilo);
-    li.prepend(muestra);
+  const otras = () => [
+    casilla('Uso de tabla', `Tienes ${metas.tablas}. Aguanta un choque ${DURA_TABLA} s`,
+      botonCompra(`${PRECIO_TABLA} chapas`, `Comprar un uso de tabla por ${PRECIO_TABLA} chapas`, chapasTotal >= PRECIO_TABLA, comprar1(PRECIO_TABLA, () => metas.tablas++)),
+      { clave: `diseno ${metas.diseno}`, hacer: () => crearDiseno(metas.diseno), inclina: 0.9, icono: '🛹' }),
+    casilla('Malta', `Tienes ${metas.maltas}. Solo con ellas se revive`,
+      botonCompra(`${numero(PRECIO_MALTA)} chapas`, `Comprar una Malta por ${numero(PRECIO_MALTA)} chapas`, chapasTotal >= PRECIO_MALTA, () => {
+        const nuevo = comprarMalta(metas, chapasTotal);
+        if (nuevo === null) return false;
+        chapasTotal = nuevo;
+        return true;
+      }, 'Sí, comprar'), { clave: 'malta', hacer: malta, icono: '🍾' }),
+    casilla('Ventaja de salida', `Tienes ${metas.ventajas}. Empiezas volando ${VENTAJA} s`,
+      botonCompra(`${PRECIO_VENTAJA} chapas`, `Comprar una ventaja de salida por ${PRECIO_VENTAJA} chapas`, chapasTotal >= PRECIO_VENTAJA, comprar1(PRECIO_VENTAJA, () => metas.ventajas++)),
+      { clave: 'ventaja', hacer: () => PODERES.empanada(), inclina: 0.4, icono: '🚀' }),
+  ];
+  // apariencias: solo cambian cómo se ven. que: 'Tabla', 'Empanada' o 'Estela'; tocar el dibujo la enseña en grande
+  const apariencias = (lista, clave, que, compradas, elegir, vista) => () => lista.map(cosa => {
+    const { id, nombre, precio } = cosa, tengo = compradas.includes(id), enUso = metas[clave] === id, cual = `${que.toLowerCase()} ${nombre}`;
+    const comprarEsta = botonCompra(enUso ? 'En uso' : tengo ? 'Usar' : `${numero(precio)} chapas`,
+      enUso ? `La ${cual} está en uso` : tengo ? `Usar la ${cual}` : `Comprar la ${cual} por ${numero(precio)} chapas`,
+      !enUso && (tengo || chapasTotal >= precio), () => {
+        const nuevo = elegir(metas, chapasTotal, id);
+        if (nuevo === null) return false;
+        chapasTotal = nuevo;
+        if (que === 'Tabla' && metas.tablas < 1) notaTienda = 'Diseño elegido. Compra «Uso de tabla» en «Más» para usarlo en carrera.';
+        return true;
+      });
+    const li = casilla(nombre, '', comprarEsta, { ...vista(cosa), ver: () => probar(clave, cosa) });
+    li.classList.toggle('enUso', enUso);
     return li;
+  });
+  const cajas = () => Object.entries(CAJAS).map(([id, c]) =>
+    casilla(c.nombre, `Da de ${c.min} a ${c.max} Maltas. Encontradas: ${numero(metas.cajas[id])}`, null,
+      { clave: `cofre ${id}`, hacer: () => cofre(id).userData.gira, inclina: 0.25 }));
+  const PESTANAS = {
+    Tablas: apariencias(DISENOS, 'diseno', 'Tabla', metas.disenos, elegirDiseno, d => ({ clave: `diseno ${d.id}`, hacer: () => crearDiseno(d.id), inclina: 0.9, icono: '🛹', fondo: d.fondo })),
+    Empanadas: apariencias(EMPANADAS, 'empanada', 'Empanada', metas.empanadas, elegirEmpanada, e => ({ clave: `empanada ${e.id}`, hacer: () => empanadaDe(e), inclina: 0.6, icono: '🥟' })),
+    Estelas: apariencias(ESTELAS, 'estela', 'Estela', metas.estelas, elegirEstela, e => ({ clave: `estela ${e.id}`, hacer: () => aroEstela(e), inclina: 0.7, icono: '✦' })),
+    Poderes: poderes,
+    Cajas: cajas,
+    Más: otras,
   };
-  const franjas = d => (d.franjas ? `linear-gradient(90deg, ${d.franjas.join(', ')}, ${d.fondo} 35% 65%, ${[...d.franjas].reverse().join(', ')})` : d.fondo);
-  const disenos = DISENOS.map(d => conMuestra(apariencia('Tabla', metas.diseno, metas.disenos, elegirDiseno)(d), d.id === 'clasica' ? '67' : '🛹', { background: franjas(d), borderColor: d.borde, color: d.tinta }, 'diseno', d));
-  const empanadas = EMPANADAS.map(e => conMuestra(apariencia('Empanada', metas.empanada, metas.empanadas, elegirEmpanada)(e), '🥟',
-    { background: e.tinte ?? '#e9a83c', borderColor: e.brillo ? '#fff' : '#000' }, 'empanada', e));
-  const estelas = ESTELAS.map(e => conMuestra(apariencia('Estela', metas.estela, metas.estelas, elegirEstela)(e), e.colores ? '✦' : '—',
-    { background: e.colores ? `linear-gradient(135deg, ${e.colores.join(', ')})` : '#fff', borderColor: '#000' }, 'estela', e));
-  $('lista').replaceChildren(seccion('Usos de tabla'), extra, seccion('Para revivir y salir'), botella, ventaja, seccion('Poderes que duran más'), ...poderes,
-    seccion('Estela al correr'), ...estelas, seccion('Empanada voladora'), ...empanadas, seccion('Diseños de tabla'), ...disenos);
+  const barra = Object.assign(document.createElement('li'), { className: 'pestanas' });
+  barra.append(...Object.keys(PESTANAS).map(nombre => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: nombre });
+    b.setAttribute('aria-pressed', nombre === pestana);
+    b.addEventListener('click', () => { activar(); pestana = nombre; notaTienda = ''; $('lista').scrollTop = 0; pintarTienda(); });
+    return b;
+  }));
+  vistas = [];
+  const casillas = PESTANAS[pestana]();
+  const nota = notaTienda && Object.assign(document.createElement('li'), { className: 'nota', textContent: notaTienda, role: 'status' });
+  const pista = pestana === 'Cajas' && Object.assign(document.createElement('li'), { className: 'nota', textContent: 'Salen en la carrera: agárralas corriendo y ábrelas al terminar la partida.' });
+  $('lista').replaceChildren(barra, ...[nota, pista].filter(Boolean), ...casillas);
+  vitrina.poner(vistas);
+}
+// una casilla de la tienda: el modelo girando, nombre, detalle y el botón de comprar
+let pestana = 'Tablas', vistas = [], notaTienda = '';
+const vitrina = crearVitrina(), modelosVitrina = {};
+function casilla(nombre, detalle, boton, { clave, hacer, inclina, fondo, ver }) {
+  const li = Object.assign(document.createElement('li'), { className: 'casilla' });
+  const marco = document.createElement(ver ? 'button' : 'span');
+  marco.className = 'vista';
+  if (ver) {
+    marco.type = 'button';
+    marco.setAttribute('aria-label', `Ver en grande: ${nombre}`);
+    marco.addEventListener('click', () => { activar(); ver(); });
+  }
+  if (fondo) marco.style.setProperty('--fondo', fondo);
+  const lienzo = Object.assign(document.createElement('canvas'), { ariaHidden: 'true' });
+  marco.append(lienzo);
+  vistas.push({ lienzo, objeto: modelosVitrina[clave] ??= hacer(), inclina });
+  li.append(marco, Object.assign(document.createElement('strong'), { textContent: nombre }),
+    ...(detalle ? [Object.assign(document.createElement('small'), { textContent: detalle })] : []), ...(boton ? [boton] : []));
+  return li;
+}
+function empanadaDe(piel) {
+  const m = modelo('empanada', { ancho: 1.7, centrado: true });
+  if (piel.tinte) m.traverse(o => {
+    if (o.isMesh) o.material = Object.assign(o.material.clone(), { color: new THREE.Color(piel.tinte), emissive: new THREE.Color(piel.brillo ?? 0x000000) });
+  });
+  return m;
+}
+// la estela se enseña como un aro de luces con sus colores (sin colores: gris)
+function aroEstela({ colores }) {
+  const g = new THREE.Group(), bola = new THREE.SphereGeometry(1, 10, 8);
+  const tonos = (colores ?? ['#8a8a8a']).map(c => new THREE.MeshBasicMaterial({ color: c }));
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 1.75, m = new THREE.Mesh(bola, tonos[i % tonos.length]);
+    m.position.set(Math.cos(a), Math.sin(a * 2) * 0.12, Math.sin(a));
+    m.scale.setScalar(colores ? 0.06 + i * 0.011 : 0.08);
+    g.add(m);
+  }
+  return g;
 }
 // vista previa (versión 84): se quita la lista y se ve la apariencia puesta; «Volver» regresa al mismo sitio de la tienda
 let prueba = null;
@@ -1211,6 +1399,7 @@ function probar(clave, cosa) {
   despejar();
   encuadrar(true);
   prueba = { clave, cosa, alto };
+  bana.visible = false;
   pantalla('prueba', cosa.nombre, [clave !== 'estela' ? 'Así se ve. Solo cambia la apariencia.'
     : !cosa.colores ? 'Homer corre sin estela.' : ahorro || quietud.matches ? 'La estela no sale en modo ahorro ni con «reducir movimiento».' : 'Así se ve al correr. Solo cambia la apariencia.']);
   ponerAnim(clave === 'estela' ? 'correr' : 'reposo');
@@ -1219,7 +1408,7 @@ function probar(clave, cosa) {
     vestirTabla(cosa.id);
     tabla.visible = true;
     tabla.position.set(0, 0.9, 1.8);
-    tabla.rotation.set(1.15, 0, 0);
+    tabla.rotation.set(1.15, 0, 0, 'XYZ');
   } else if (clave === 'empanada') {
     vestirEmpanada(cosa.id);
     tablaEmpanada.visible = true;
@@ -1240,6 +1429,7 @@ function seccion(texto) {
 }
 function abrirTienda() {
   musica('menu');
+  if (!prueba) notaTienda = '';
   const alto = prueba?.alto ?? 0; // despejar() olvida la vista previa
   despejar();
   encuadrar(true);
@@ -1258,7 +1448,7 @@ function botonTabla() {
   btn.style.borderColor = d.borde;
   btn.style.color = d.tinta;
   btn.setAttribute('aria-label', `Usar tabla ${d.nombre}, quedan ${metas.tablas} usos`);
-  btn.disabled = metas.tablas < 1;
+  btn.hidden = metas.tablas < 1; // sin usos no estorba
 }
 function mostrarJuego() {
   $('pantalla').hidden = true;
@@ -1286,7 +1476,7 @@ function usarVentaja() {
   metas.ventajas--;
   j.aventajado = true;
   guardar();
-  j.poder.monster = j.poder.empanada = VENTAJA;
+  j.turbo = j.poder.empanada = VENTAJA;
   for (const o of objetos) if (o.clase === 'chapa') quitar(o);
   rutaAerea(VENTAJA, j.velocidad * 1.5);
   sonidos.poder();
@@ -1380,6 +1570,7 @@ function cerrar() {
   record = Math.max(record, Math.floor(j.puntos));
   chapasTotal += j.chapas;
   anotarPartida(metas, { metros: j.recorrido, chapas: j.chapas });
+  metas.porAbrir.push(...(j.cofres ?? []));
   const extra = j.infinito !== undefined ? j.recorrido - j.infinito : 0;
   if (j.infinito !== undefined) anotarInfinito(metas, { metros: extra, puntos: j.puntos });
   const puesto = anotarRecord(metas, { puntos: j.puntos, metros: j.recorrido, infinito: extra, tokens: j.tokens, fecha: fechaDe() });
@@ -1412,7 +1603,7 @@ function celebrar() {
 // si empezó directo en Modo Infinito, muestra el resumen del infinito sin regalar la victoria de la historia
 function terminar() {
   const puntos = j.puntos, recogidas = j.chapas, marca = j.marca, metros = j.recorrido, nuevo = marca > 0 && puntos > marca;
-  const resumen = resumenCarrera(metros, recogidas, j.mejorRacha, j.pelos);
+  const racha = j.mejorRacha, pelos = j.pelos;
   const enInfinito = j.infinito !== undefined, soloInfinito = !!j.soloInfinito, gano = enInfinito && !soloInfinito;
   const extra = enInfinito ? metros - j.infinito : 0, tokens = j.tokens, habia = j.estampas;
   const puesto = cerrar();
@@ -1427,13 +1618,21 @@ function terminar() {
     ...(enInfinito ? [...(gano ? ['Piks y Ganda ya están en casa.'] : []), `Modo infinito: +${numero(extra)} m`,
       tokens ? `☠ ¡Tocaste el Token Pirata${tokens > 1 ? ` ${tokens} veces` : ''}!` : 'El Token Pirata se te escapó (como a todos)',
       ...(nuevo ? ['🏆 ¡Nuevo récord!'] : [])] : loQueFalto(puntos, marca, metros)),
-    `Puntos: ${numero(puntos)}`,
-    `Récord: ${numero(record)}${puesto ? ` · Puesto #${puesto} de tus récords` : ''}`,
-    resumen,
     ...(estampas(metas) > habia ? ['📖 ¡Estampa nueva en tu álbum!'] : []),
-    saldo(),
   ]);
+  const cifras = fichasDe([
+    [puesto ? `Puntos · puesto #${puesto}` : 'Puntos', numero(puntos)],
+    ['Récord', numero(record)],
+    ['Distancia', `${numero(metros)} m`],
+    ['Chapas', `+${numero(recogidas)}`],
+    ...(racha > 1 ? [['Seguidas', numero(racha)]] : []),
+    ...(pelos ? [['Por un pelo', numero(pelos)]] : []),
+    ['Tus chapas', numero(chapasTotal)],
+  ]);
+  cifras.classList.add('resultado');
+  $('texto').append(cifras);
   if (!gano) $('lista').replaceChildren(...misionesEnCurso());
+  apertura.mostrar();
 }
 function pausar(si) {
   if (!j || cuento || j.muerto !== undefined || !!j.pausa === si) return;
@@ -1454,6 +1653,7 @@ function pausar(si) {
 function usarTabla() {
   if (!j || j.pausa || j.muerto !== undefined || j.poder.tabla > 0 || metas.tablas < 1) return;
   metas.tablas--;
+  j.usoTabla = true;
   j.poder.tabla = DURA_TABLA;
   guardar();
   botonTabla();
@@ -1607,7 +1807,8 @@ function tropezar() {
 function raspar(nombre = '¡Raspando') {
   j.combo = j.tiempoCombo > 0 ? j.combo + 1 : 1;
   j.tiempoCombo = COMBO;
-  if (j.combo >= 5) ganarLogro('combo');
+  if (j.combo >= 8) ganarLogro('combo');
+  sumar('pelosSeguidos', j.combo, 0);
   if (++j.pelos >= LOGRO_PELOS) ganarLogro('nervios');
   sumar('pelos', 1);
   const premio = premioRaspando(j.combo, j.multiplicador);
@@ -1654,7 +1855,7 @@ function mover(dir) {
     j.rodar = 0;
     j.pideSalto = 0;
     sonidos.desliz();
-    sumar('deslizar', 1);
+    llevar('deslizar');
     animar('deslizar');
     posar('deslizar', 0);
   }
@@ -1662,6 +1863,7 @@ function mover(dir) {
 const TECLAS = { ArrowLeft: 'izq', a: 'izq', ArrowRight: 'der', d: 'der', ArrowUp: 'arriba', w: 'arriba', ' ': 'arriba', ArrowDown: 'abajo', s: 'abajo' };
 addEventListener('keydown', e => {
   if (cuento) { if (e.key === 'Escape') seguirCuento(true); return; } // Espacio y Enter pulsan el botón enfocado
+  if (apertura.abierta()) return; // la pantalla de las cajas es un botón: Espacio y Enter la tocan
   if (e.key === 'Escape' || e.key === 'p') return pausar(!j?.pausa);
   if (e.key === 'e' && !e.repeat) return usarTabla();
   if (e.key === 'v' && !e.repeat) return usarVentaja();
@@ -1678,6 +1880,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pausa
 $('pausa').addEventListener('click', e => { e.currentTarget.blur(); pausar(true); });
 $('tabla').addEventListener('click', e => { e.currentTarget.blur(); usarTabla(); });
 $('ventaja').addEventListener('click', e => { e.currentTarget.blur(); usarVentaja(); });
+// «Toca para empezar»: la portada recibe ese primer toque, así la música del menú suena antes de elegir nada
+$('portada').addEventListener('click', () => {
+  activar(); musica('menu'); precargarAudio();
+  $('portada').hidden = true;
+  $('jugar').focus({ preventScroll: true });
+});
 // el navegador solo deja sonar después de un primer toque
 for (const tipo of ['pointerdown', 'keydown']) addEventListener(tipo, () => { activar(); musica(j ? j.cancion : 'menu'); precargarAudio(); }, { once: true });
 function pintarEfectos() {
@@ -1714,7 +1922,7 @@ const fluidez = { tiempo: 0, cuadros: 0, lentos: 0 };
 function vigilar(dura) {
   if (ahorroElegido || !j || j.pausa || j.muerto !== undefined || !vigilarFluidez(fluidez, dura)) return;
   ponerAhorro(true);
-  aviso('Iba lento: se puso el modo ahorro 🔋. Tócalo arriba para quitarlo', 4);
+  aviso('Iba lento: se puso el modo ahorro 🔋. Se quita desde la pausa', 4);
 }
 function pintarMudo() {
   if (estaMudo()) callarVoz();
@@ -1962,7 +2170,11 @@ function preparar(velocidad) {
     j.tramos++;
     // en el espacio entre tramos aparecen poderes y las letras del reto, nunca donde pasará un vehículo en marcha
     const libres = [-1, 0, 1].filter(c => !estorba(objetos, { clase: 'poder', carril: c, d: enHueco, nace: j.recorrido }));
-    if (libres.length) {
+    // cada tanto, en vez de lo de siempre, una caja con Maltas
+    if (libres.length && enHueco >= (j.proximaCaja ??= j.recorrido + PRIMERA_CAJA)) {
+      crear({ clase: 'cofre', tipo: sorteoCaja(), carril: azar(libres), d: enHueco });
+      j.proximaCaja = enHueco + CAJA_CADA[0] + Math.random() * (CAJA_CADA[1] - CAJA_CADA[0]);
+    } else if (libres.length) {
       if (j.tramos % 3 === 1) crear({ clase: 'poder', tipo: azar(SORTEO), carril: azar(libres), d: enHueco });
       const palabra = palabraDe(metas.reto.fecha);
       if (j.tramos % 2 === 0 && metas.reto.letras < palabra.length) crear({ clase: 'letra', tipo: palabra[metas.reto.letras], carril: azar(libres), d: enHueco });
@@ -1987,7 +2199,11 @@ function recoger(o) {
   quitar(o);
   if (o.clase === 'chapa') {
     j.chapas++;
-    if (j.chapas >= 100) ganarLogro('chapas');
+    if (j.chapas >= 350) ganarLogro('chapas');
+    if (!j.usoTabla) {
+      sumar('chapasSinTabla', j.chapas, 0);
+      if (j.chapas >= 200) ganarLogro('sinTabla');
+    }
     j.racha = siguienteRacha(j.racha, j.tiempoRacha);
     j.tiempoRacha = RACHA;
     sonidos.chapa(j.racha);
@@ -2016,6 +2232,16 @@ function recoger(o) {
     sonidos.mision();
     efectos.soltar(0xffb300, x, y, z, { n: 18, fuerza: 1.6, tam: 0.14, vida: 0.7, luz: true });
     return aviso('¡Una Malta! Sirve para revivir', 2.5);
+  }
+  if (o.clase === 'cofre') { // se lleva puesta: se abre al terminar la partida
+    (j.cofres ??= []).push(o.tipo);
+    const color = { malta: 0x6f9bff, dorada: 0xffc21e, diamante: 0x5ff2ff }[o.tipo];
+    festejar();
+    efectos.soltar(color, x, y, z, { n: ahorro ? 12 : 30, fuerza: 2.2, tam: 0.15, vida: 0.8, luz: true });
+    if (o.tipo === 'malta') sonidos.mision();
+    else { sonidos.record(); confeti(o.tipo === 'diamante' ? 120 : 60); }
+    anunciar(`📦 ${CAJAS[o.tipo].nombre}`, 'record');
+    return aviso(`¡Guardada! Llevas ${j.cofres.length}. Se abren al terminar la partida`, 3);
   }
   if (o.clase === 'ficha') {
     sonidos.poder();
@@ -2054,7 +2280,7 @@ function recoger(o) {
   festejar();
   if (o.tipo === 'caja') abrirSorpresa();
   else darPoder(o.tipo);
-  sumar('poderes', 1);
+  llevar('poderes');
   vibrar(30);
 }
 
@@ -2114,8 +2340,10 @@ function paso(dt) {
   if (j.intro > 0) return presentar(dt);
   if (j.salida > 0) return salir(dt);
   const p = j.poder;
-  for (const k in p) p[k] = Math.max(0, p[k] - dt);
-  const turbo = p.monster > 0 ? 1.5 : 1;
+  // la Monster se gasta en tiempo real, aunque el mundo vaya lento
+  for (const k in p) p[k] = Math.max(0, p[k] - (k === 'monster' ? dt / CAMARA_LENTA : dt));
+  j.turbo = Math.max(0, (j.turbo ?? 0) - dt);
+  const turbo = j.turbo > 0 ? 1.5 : 1; // solo la ventaja de salida acelera
   const infinito = j.infinito !== undefined; // en el infinito los escenarios se repiten y los perros ya están rescatados
   const nivel = Math.min(NIVELES.length, nivelDe(enVuelta(j.recorrido, j.infinito)));
   if (nivel !== j.nivel) {
@@ -2123,6 +2351,7 @@ function paso(dt) {
     if (!infinito && CAPITULOS[nivel]) capitulo(CAPITULOS[nivel]);
     else anunciar(NIVELES[nivel - 1], 'lugar');
     if (!infinito) for (const [id, desde] of LLEGADAS) if (nivel >= desde) ganarLogro(id);
+    if (!infinito && !j.revividas && nivel >= 2) ganarLogro(nivel >= 4 ? 'urbeSinRevivir' : 'paseoSinRevivir');
     for (const perro of perros) if (!infinito && perro.desdeNivel === nivel) {
       sonidos.ladrido();
       hablar('Homer', perro.nombre, { prioridad: 3 });
@@ -2153,8 +2382,16 @@ function paso(dt) {
   j.velocidad = velocidad;
   const avance = velocidad * dt;
   // cuánto se nota la velocidad en la imagen
-  j.estela = Math.min(1, Math.max(0, (velocidad - 17) / 22) + (p.monster > 0 ? 0.55 : 0));
+  j.estela = Math.min(1, Math.max(0, (velocidad - 17) / 22) + (turbo > 1 ? 0.55 : 0));
   j.recorrido += avance;
+  if (infinito) {
+    const metros = Math.floor(j.recorrido - j.infinito), antes = j.metrosInfinito ?? 0;
+    if (metros > antes) {
+      j.metrosInfinito = metros;
+      sumar('infinitoMetros', metros, metros - antes);
+      if (metros >= 1000) ganarLogro('infinito1000');
+    }
+  }
   marcar();
   preparar(velocidad);
   // el evento se avisa un par de segundos antes de llegar
@@ -2242,7 +2479,9 @@ function paso(dt) {
       j.deAlto = p.zapatos > 0;
       j.aplaste = 0; j.estira = DEFORMA;
       sonidos.salto();
-      sumar('saltos', 1);
+      llevar('saltos');
+      (j.hechos ??= {}).metrosSinSaltar = 0;
+      j.saltoTabla = p.tabla > 0;
     }
     const [y, vy] = volar(j.y, j.vy, dt);
     j.vy = vy;
@@ -2267,6 +2506,9 @@ function paso(dt) {
         j.montado = false;
         efectos.soltar(MIGA, homer.position.x, suelo + 0.2, 0, { n: ahorro ? 8 : 16, fuerza: 1.4, tam: 0.09, vida: 0.6, sube: 1 });
       }
+      // un salto sobre la tabla cuenta como truco al caer (también con «reducir movimiento», sin el giro)
+      if (j.saltoTabla && p.tabla > 0 && llevar('trucos') >= 8) ganarLogro('trucos5');
+      j.saltoTabla = false;
       j.y = suelo; j.vy = 0; j.enSuelo = true; j.truco = null;
       if (j.picada) { // rodada compacta: dura lo mismo que el deslizamiento y protege igual
         j.picada = false;
@@ -2280,9 +2522,12 @@ function paso(dt) {
   }
   if (j.enSuelo && j.y > 1.9) {
     j.techo += avance;
+    tramoSeguido('techoSeguidos', avance, 150, 'techoLargo');
     if (j.techo >= 1) { sumar('techo', Math.floor(j.techo)); j.techo %= 1; }
   }
   j.desliz = restoDesliz(j.desliz, j.enSuelo, dt);
+  if (j.enSuelo && j.y <= 1.9 && j.hechos) j.hechos.techoSeguidos = 0; // tocó la calle
+  if (!volando) tramoSeguido('metrosSinSaltar', avance, 700, 'sinSaltar');
 
   const enTabla = p.tabla > 0;
   j.rodar = Math.max(0, j.rodar - dt);
@@ -2372,7 +2617,7 @@ function paso(dt) {
     j.vapor = ahorro ? 0.16 : 0.09;
   }
 
-  musica(p.verity > 0 ? 'verity' : j.cancion, turbo > 1 ? 1.12 : 1);
+  musica(p.verity > 0 ? 'verity' : j.cancion, p.monster > 0 ? 0.85 : turbo > 1 ? 1.12 : 1); // con la Monster hasta la canción se estira
 
   // escenario
   mundo.ir(j.nivel);
@@ -2399,7 +2644,7 @@ function paso(dt) {
     if (o.fuera) continue;
     const pos = o.m.position;
     if (o.tipo === 'bajo' && o.clase === 'obstaculo') lanzar(o.m);
-    if (o.clase === 'malta') {
+    if (o.clase === 'malta' || o.clase === 'cofre') {
       o.m.userData.halo.visible = !ahorro;
       if (!quietud.matches) o.m.userData.gira.rotation.y += dt * 3;
     } else if (o.clase === 'token') {
@@ -2438,7 +2683,7 @@ function paso(dt) {
     } else if (o.clase === 'obstaculo') {
       if (inmune || !choca(o.tipo, j.y, j.desliz > 0, techoSuelto(o))) continue;
       if (golpe(o, pos.z > 0.7)) return; // pasada la trompa es de costado: no se corre el vehículo
-    } else if ((o.clase === 'malta' || o.clase === 'token') && volando) continue; // hay que ganárselos corriendo, no volando
+    } else if ((o.clase === 'malta' || o.clase === 'token' || o.clase === 'cofre') && volando) continue; // hay que ganárselos corriendo, no volando
     else if (Math.abs(pos.y - (j.y + 0.9)) < 1.4 && recoger(o)) return;
   }
   let quedan = 0; // se compacta en el sitio en vez de crear otra lista cada cuadro
@@ -2458,6 +2703,7 @@ function paso(dt) {
   botonVentaja();
 }
 function rebotar() {
+  (j.hechos ??= {}).metrosSinSaltar = 0;
   Object.assign(j, { vy: IMPULSO_TRAMPOLIN, enSuelo: false, aire: 0, desliz: 0, picada: false, rodada: false, pideSalto: 0, rodar: 0, voltea: true, aplaste: 0, estira: DEFORMA, deAlto: true });
   sonidos.trampolin();
   vibrar(30);
@@ -2501,6 +2747,7 @@ function cuadro(real) {
   }
   let dt = real;
   if (j?.lento > 0 && !j.pausa) { j.lento -= real; dt = real * 0.45; } // cámara lenta
+  else if (j?.poder.monster > 0 && !j.pausa && j.muerto === undefined) dt = real * CAMARA_LENTA; // Monster
   if (!j?.pausa) {
     paso(dt);
     if (curvaBrazos) quitarPose(curvaBrazos);
@@ -2516,13 +2763,18 @@ function cuadro(real) {
     else if (j?.muerto === undefined && j?.enSuelo && [anim.correr, anim.deslizar, anim.rodar, anim.aterrizar, anim.tropezon].includes(actual)) pisar();
     if (bana.visible) {
       if (j && banaSuelta) mezclarBana(dt);
-      mezcladorBana?.update(j ? dt : dt * 0.3);
+      mezcladorBana?.update(j || plano !== null ? dt : dt * 0.3);
       if (mezcladorBana) seguirManos();
     }
     for (const m of mezcladoresPerros) m.update(dt);
     if (mezcladoresPerros.length) brincar(dt);
+    if (!j && plano !== null) portada(dt);
+    if (prueba && !quietud.matches) { // la vista previa grande también gira
+      if (prueba.clave === 'diseno') tabla.rotation.y += dt * 1.2;
+      else if (prueba.clave === 'empanada') homer.rotation.y += dt * 0.8;
+    }
     mundo?.animar(dt);
-    const tiempo = j ? climaInfinito(j.recorrido, j.infinito) : { noche: 0, lluvia: 0 }; // fuera del infinito es climaEn
+    const tiempo = j ? climaInfinito(j.recorrido, j.infinito) : { noche: PLANOS[plano]?.noche ?? 0, lluvia: 0 }; // fuera del infinito es climaEn
     if (j) tiempo.neon = j.neon;
     clima(tiempo, dt);
     curvar(dt, tiempo.noche);
@@ -2559,11 +2811,13 @@ function medir(dura) {
     + `GPU: ${geometries} mallas · ${textures} texturas · ${programs.length} sombreadores\n`
     + `nitidez ${renderer.getPixelRatio()} · ✨ ${post.activo() ? 'sí' : 'no'} · ahorro ${ahorro ? 'sí' : 'no'}\n${j ? NIVELES[j.nivel - 1] : 'menú'}`;
 }
+let falloCuadro;
 renderer.setAnimationLoop(() => {
   const ahora = performance.now(), dura = ahora - antes;
   antes = ahora;
   if (medidor) renderer.info.reset();
-  cuadro(Math.min(reloj.getDelta(), 0.05));
+  // sin esto, un solo error deja el juego congelado para siempre (three no pide el cuadro siguiente)
+  try { cuadro(Math.min(reloj.getDelta(), 0.05)); } catch (e) { if (!falloCuadro) console.error(falloCuadro = e); }
   if (medidor) medir(dura);
   vigilar(dura);
 });
@@ -2573,7 +2827,7 @@ renderer.setAnimationLoop(() => {
 // vez que algo aparece, a media carrera, y eso es un tirón
 async function calentar() {
   const prueba = new THREE.Group();
-  prueba.add(...TIRADOS.map(f => f()), valla(), hueco(), callejero(), marca(), rampa(), trampolin(), chapa(), tablaSuelta(), malta(),
+  prueba.add(...TIRADOS.map(f => f()), valla(), hueco(), callejero(), marca(), rampa(), trampolin(), chapa(), tablaSuelta(), malta(), ...Object.keys(CAJAS).map(cofre),
     ...Array.from({ length: BUSETAS }, (_, i) => buseta(i)), busCruza(1), carro(), charco(),
     ...vehiculos().flatMap(([tipo, largo, alto]) => tipo === 'movil' ? [larga(1, largo, true)] : alto ? [cava(largo)] : [0, 1, 2].map(i => larga(i, largo))),
     ...Object.values(PODERES).map(f => f()), ...[...palabraDe(metas.reto.fecha)].map(letraSuelta), tokenPirata(),
@@ -2620,8 +2874,9 @@ cargar().then(calentar).then(() => {
   aplicarAhorro();
   for (const id of ['jugar', 'abrirTienda', 'abrirMisiones', 'abrirPerfil', 'abrirRecords']) $(id).disabled = false;
   irAlMenu();
+  $('portada').hidden = !!motor(); // si ya tocaron mientras cargaba, el sonido está encendido
 })
   .catch(e => { console.error(e); $('jugar').textContent = 'No cargaron los modelos'; });
 
-if (location.hostname === 'localhost') window.depurar = { jugar, empezar, empezarInfinito, ganar, pausar, irAlMenu, abrirTienda, abrirMisiones, abrirPerfil, abrirAlbum, abrirRecords, mover, usarTabla, usarVentaja, revivir, paso, crear, cortar: forzarCorte, estado: () => j, objetos: () => objetos,
+if (location.hostname === 'localhost') window.depurar = { jugar, empezar, empezarInfinito, ganar, pausar, irAlMenu, abrirTienda, abrirMisiones, abrirPerfil, abrirAlbum, abrirRecords, mover, usarTabla, usarVentaja, revivir, paso, crear, cortar: forzarCorte, estado: () => j, objetos: () => objetos, apertura,
   cuadro: (segundos = 1 / 60) => cuadro(segundos), camara, homer, escena, musica: estadoMusica, mundo: () => mundo, sombra: sombraHomer, sfx: sfxCargados, renderer, curva }; // cuadro: avanza juego y animaciones a mano
