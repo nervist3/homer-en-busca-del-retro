@@ -1,13 +1,13 @@
 // El recorrido: tramos pensados (vehículos largos, rampas, techos, chapas que guían). Sin gráficos.
 import { fila, METROS_POR_NIVEL, NIVELES, ALTURA_SALTO } from './logica.js';
 import { COMBINADOS, combinadosDe, ALTO_TOKEN } from './infinito.js';
-import { FACTOR_MOVIL, factorDe, ponerEnMarcha, choque, hasta } from './marcha.js';
+import { FACTOR_MOVIL, EN_MARCHA, REPARTO, conModelo, factorDe, ponerEnMarcha, choque, hasta } from './marcha.js';
 export { FACTOR_MOVIL }; // los que vienen en contra se acercan más rápido (marcha.js)
 
 export const TECHO = 2.2;   // alto de los vehículos largos
 export const TECHO_CAVA = 3.0; // el camión cava, más alto: se sube por una rampa más empinada o brincando desde un techo
 export const techoDe = o => o.alto ?? TECHO; // rampas y vehículos largos sin `alto` son de TECHO
-export const CARRO = 2.8;   // largo del carro bajo, que se salta (logica.js: ALTO_CARRO)
+export const CARRO = 3.9;   // largo del carro bajo, que se salta (logica.js: ALTO_CARRO)
 export const RAMPA = 6;     // largo de una rampa
 
 // Contacto con una rampa o un vehículo largo. `frente` es cuánto ha pasado su parte delantera
@@ -45,7 +45,7 @@ const subida = (carril, d, largo, alto = TECHO) => [
 ];
 const carro = (carril, d) => obstaculo('carro', carril, d, CARRO);
 
-export const CALMA = 100; // metros sin obstáculos al empezar: unos 7 s
+export const CALMA = 100; // metros sin obstáculos al empezar: unos 6 s
 // hileras de chapas que pasean por los carriles, con un respiro para cambiarse
 export const calentamiento = () => [0, -1, 0, 1, 0].flatMap((carril, i) => linea(carril, 10 + i * 18, 7));
 
@@ -63,23 +63,24 @@ const cafeteras = (azar) => ({
 
 // Oleada: filas de vehículos altos en marcha. Cada fila tapa el carril que dejaba libre la anterior (hay que
 // cambiarse) y a veces también el tercero. Los valores van por escenario
-export const FILAS_OLEADA = [3, 3, 3, 3];
-export const SEPARA_FILAS = [36, 42, 48, 52]; // metros entre filas: a 36 m/s son 0,9 s como poco
-export const DOBLE = [0.5, 0.7, 0.85, 0.95];  // probabilidad de que la fila deje un solo carril
+export const FILAS_OLEADA = [4, 4, 5, 5];
+export const SEPARA_FILAS = [28, 33, 39, 41]; // metros entre filas: 1,25 s o más sin Monster y nunca menos de 0,7 s con ella
+export const SALIDA_SUAVE = [3, 36, 0.5];     // [filas, metros, DOBLE] en los primeros tramos del Puente (dificultad 0)
+export const DOBLE = [0.75, 0.75, 0.85, 0.95];  // probabilidad de que la fila deje un solo carril
 const COLA_OLEADA = 22; // metros tras la última fila, para que lo quieto que sigue no quede atravesado
-const MODELOS_EN_MARCHA = 4; // índices de SUELTOS (piezas.js) que andan: todos menos el carrito
-const oleada = (nivel, azar, [a]) => {
+const oleada = (nivel, azar, [a], dificultad) => {
   const i = Math.min(FILAS_OLEADA.length, nivel) - 1, vehiculos = [], chapas = [];
-  const enMarcha = (carril, d) => ({ ...obstaculo('bloque', carril, d), f: FACTOR_MOVIL, modelo: Math.floor(azar() * MODELOS_EN_MARCHA) });
+  const [filas, separa, doble] = dificultad ? [FILAS_OLEADA[i], SEPARA_FILAS[i], DOBLE[i]] : SALIDA_SUAVE;
+  const enMarcha = (carril, d) => conModelo({ ...obstaculo('bloque', carril, d), f: FACTOR_MOVIL }, EN_MARCHA[Math.floor(azar() * EN_MARCHA.length)]);
   let libre = a;
-  for (let k = 0; k < FILAS_OLEADA[i]; k++) {
-    const d = 8 + k * SEPARA_FILAS[i], tapado = libre;
+  for (let k = 0; k < filas; k++) {
+    const d = 8 + k * separa, tapado = libre;
     libre = tapado ? 0 : azar() < 0.5 ? -1 : 1; // siempre el vecino
     vehiculos.push(enMarcha(tapado, d));
-    if (azar() < DOBLE[i]) vehiculos.push(enMarcha(-tapado - libre, d));
+    if (azar() < doble) vehiculos.push(enMarcha(-tapado - libre, d));
     chapas.push(...linea(libre, d - 6, 4));
   }
-  return { largo: 8 + (FILAS_OLEADA[i] - 1) * SEPARA_FILAS[i] + COLA_OLEADA,
+  return { largo: 8 + (filas - 1) * separa + COLA_OLEADA,
     objetos: [...vehiculos, ...chapas.filter(x => !vehiculos.some(v => choque(v, x)))] };
 };
 
@@ -87,42 +88,43 @@ const TRAMOS = {
   oleada,
   filas(nivel, azar) {
     const objetos = [], [primera, segunda] = [fila(nivel, azar), fila(nivel, azar)];
-    // a más de 28 m/s no da tiempo de cruzar dos carriles en 16 m: si la primera solo deja pasar por un lado y la
+    // a más de 28 m/s no da tiempo de cruzar dos carriles entre las dos filas: si la primera solo deja pasar por un lado y la
     // segunda por el otro, la buseta del medio de la segunda pasa a ser algo que se salta
     const pasan = f => [-1, 0, 1].filter(c => !f.some(o => o.carril === c && o.tipo === 'bloque'));
     if (!pasan(segunda).some(c => pasan(primera).some(a => Math.abs(a - c) <= 1))) segunda.find(o => o.carril === 0).tipo = 'bajo';
-    for (const [d, f] of [[0, primera], [16, segunda]]) for (const { carril, tipo } of f) {
+    // 19 m entre filas y 3 de entrada: con las busetas más largas y a 38 m/s sigue dando tiempo de cambiarse y deslizarse
+    for (const [d, f] of [[3, primera], [22, segunda]]) for (const { carril, tipo } of f) {
       objetos.push(obstaculo(tipo, carril, d));
       if (tipo === 'bajo' && azar() < 0.6) objetos.push(...arco(carril, d));
     }
     const libre = [-1, 0, 1].find(c => !objetos.some(o => o.carril === c));
-    if (libre !== undefined) objetos.push(...linea(libre, 2, 6));
-    return { largo: 17, objetos };
+    if (libre !== undefined) objetos.push(...linea(libre, 5, 6));
+    return { largo: 23, objetos };
   },
   convoy(nivel, azar, [a, b, c]) {
-    return { largo: 26, objetos: [
-      obstaculo('largo', a, 2, 18),
-      obstaculo(azar() < 0.5 ? 'bajo' : 'alto', b, 8), ...(nivel > 1 ? [obstaculo('bloque', b, 22)] : []),
-      ...linea(c, 2, 10),
+    return { largo: 32, objetos: [
+      obstaculo('largo', a, 2, 24),
+      obstaculo(azar() < 0.5 ? 'bajo' : 'alto', b, 8), ...(nivel > 1 ? [obstaculo('bloque', b, 26)] : []),
+      ...linea(c, 2, 14),
     ] };
   },
   rampa(nivel, azar, [a, b, c]) {
-    return { largo: 30, objetos: [
-      ...subida(a, 2, 20),
+    return { largo: 37, objetos: [
+      ...subida(a, 2, 27),
       obstaculo('bloque', b, 12), obstaculo(azar() < 0.5 ? 'bajo' : 'alto', c, 18),
     ] };
   },
   techos(nivel, azar, [a, b, c]) { // dos vehículos vecinos: se salta de un techo al otro
     const vecino = Math.abs(a - b) === 1 ? b : c, otro = vecino === b ? c : b;
-    return { largo: 42, malta: enTecho(vecino, 36), objetos: [
-      ...subida(a, 2, 24),
-      obstaculo('largo', vecino, 20, 18), ...linea(vecino, 22, 8, TECHO + 0.8),
+    return { largo: 52, malta: enTecho(vecino, 44), objetos: [
+      ...subida(a, 2, 32),
+      obstaculo('largo', vecino, 24, 24), ...linea(vecino, 26, 11, TECHO + 0.8),
       obstaculo('bajo', otro, 14), ...arco(otro, 14),
     ] };
   },
   contravia(nivel, azar, [a, b, c]) {
-    return { largo: 34, reservado: a, objetos: [
-      { ...obstaculo('movil', a, 6, 10) },
+    return { largo: 37, reservado: a, objetos: [
+      { ...obstaculo('movil', a, 6, 13) },
       obstaculo(azar() < 0.5 ? 'bajo' : 'alto', b, 12),
       ...linea(c, 4, 8),
     ] };
@@ -147,7 +149,8 @@ const TRAMOS = {
   },
   // y otra vez a saltar: sin cancelar el salto con la bajada rápida no se llega al piso a tiempo
   saltaRuedaSalta(nivel, azar, [a]) {
-    return { largo: 20, objetos: [...barrera('bajo', 3), ...barrera('alto', 10), ...barrera('bajo', 18), ...linea(a, 10, 2, 0.5), ...arco(a, 18)] };
+    // 24 de largo: tras el último salto queda aire para bajar de golpe antes del tramo siguiente, aun a 38 m/s
+    return { largo: 24, objetos: [...barrera('bajo', 3), ...barrera('alto', 10), ...barrera('bajo', 17.5), ...linea(a, 10, 2, 0.5), ...arco(a, 17.5)] };
   },
   serpiente(nivel, azar, [a, b, c]) { // esquivar a un lado y a otro
     return { largo: 46, objetos: [
@@ -161,23 +164,52 @@ const TRAMOS = {
   surtido(nivel, azar, [a, b, c]) {
     return { largo: 16, objetos: [obstaculo('bloque', a, 6), obstaculo('alto', b, 6), obstaculo('bajo', c, 6), ...arco(c, 6)] };
   },
-  pasillo(nivel, azar, [a, b, c]) { // entre dos filas de busetas
-    return { largo: 34, objetos: [
-      obstaculo('largo', a, 2, 22), obstaculo('largo', b, 6, 22), obstaculo(azar() < 0.5 ? 'bajo' : 'alto', c, 17),
-      ...linea(c, 2, 6), ...linea(c, 21, 5),
+  pasillo(nivel, azar) { // efecto túnel entre dos filas de gandolas a los lados
+    const lado = azar() < 0.5 ? -1 : 1;
+    return { largo: 42, objetos: [
+      obstaculo('largo', lado, 2, 30), obstaculo('largo', -lado, 6, 30), obstaculo(azar() < 0.5 ? 'bajo' : 'alto', 0, 20),
+      ...linea(0, 2, 7), ...linea(0, 25, 7),
+    ] };
+  },
+  tunel(nivel, azar) { // efecto túnel con rampa a un lado y gandola al otro (siempre hay dos salidas)
+    const lado = azar() < 0.5 ? -1 : 1;
+    return { largo: 40, objetos: [
+      ...subida(lado, 2, 28),
+      obstaculo('largo', -lado, 6, 30),
+      obstaculo(azar() < 0.5 ? 'bajo' : 'alto', 0, 20), ...linea(0, 2, 7), ...linea(0, 25, 6),
+    ] };
+  },
+  tunelDoble(nivel, azar) { // túnel de dos gandolas con rampa a ambos lados: se elige techo o centro
+    return { largo: 38, objetos: [
+      ...subida(-1, 2, 26), ...subida(1, 2, 26),
+      obstaculo(azar() < 0.5 ? 'bajo' : 'alto', 0, 18), ...linea(0, 2, 6), ...linea(0, 22, 6),
+    ] };
+  },
+  tunelCava(nivel, azar) { // túnel alto: camión cava con rampa a un lado, gandola al otro y carro saltable en medio
+    const lado = azar() < 0.5 ? -1 : 1;
+    return { largo: 38, malta: enTecho(lado, 28, TECHO_CAVA), objetos: [
+      ...subida(lado, 2, 26, TECHO_CAVA),
+      obstaculo('largo', -lado, 6, 28),
+      carro(0, 16), ...arco(0, 16 + CARRO / 2), ...linea(0, 3, 5),
+    ] };
+  },
+  gandolaRampa(nivel, azar, [a, b, c]) { // gandola larga con rampa y tráfico al lado
+    return { largo: 39, objetos: [
+      ...subida(a, 2, 28),
+      obstaculo('bloque', b, 14), ...linea(c, 4, 15),
     ] };
   },
   escalera(nivel, azar, [a, b, c]) { // vehículos escalonados con rampa en el primero
-    return { largo: 48, objetos: [...subida(a, 2, 14), obstaculo('largo', b, 24, 10), obstaculo('largo', a, 40, 8), ...linea(c, 18, 14)] };
+    return { largo: 66, objetos: [...subida(a, 2, 19), obstaculo('largo', b, 31, 14), obstaculo('largo', a, 52, 11), ...linea(c, 22, 18)] };
   },
   dosRampas(nivel, azar, [a, b, c]) {
-    return { largo: 34, objetos: [...subida(a, 2, 22), ...subida(b, 8, 20), obstaculo('bloque', c, 16), ...linea(c, 0, 6)] };
+    return { largo: 43, objetos: [...subida(a, 2, 30), ...subida(b, 8, 27), obstaculo('bloque', c, 18), ...linea(c, 0, 7)] };
   },
   brincoDeTecho(nivel, azar, [a, , c]) { // hueco entre dos techos: se salta (en el infinito, ahí flota el Token Pirata)
-    return { largo: 44, malta: enTecho(a, 39), token: { carril: a, d: 26, y: TECHO + ALTO_TOKEN }, objetos: [...subida(a, 2, 16), obstaculo('largo', a, 28, 14), ...arco(a, 26).map(o => ({ ...o, y: o.y + TECHO })), ...linea(c, 6, 16)] };
+    return { largo: 56, malta: enTecho(a, 47), token: { carril: a, d: 32, y: TECHO + ALTO_TOKEN }, objetos: [...subida(a, 2, 22), obstaculo('largo', a, 34, 19), ...arco(a, 32).map(o => ({ ...o, y: o.y + TECHO })), ...linea(c, 6, 21)] };
   },
   dobleContravia(nivel, azar, [a, b, c]) {
-    return { largo: 50, reservado: b, objetos: [obstaculo('movil', a, 4, 8), obstaculo('movil', b, 26, 8), ...linea(c, 2, 18)] };
+    return { largo: 56, reservado: b, objetos: [obstaculo('movil', a, 4, 11), obstaculo('movil', b, 30, 11), ...linea(c, 2, 20)] };
   },
   avalancha(nivel, azar, [a, b, c]) { // vallas y busetas alternadas
     return { largo: 40, objetos: [
@@ -205,22 +237,30 @@ const TRAMOS = {
   },
   // Fase 11: el camión cava (techo más alto), el carro bajo que se salta y la buseta / carrito como bloques
   cava(nivel, azar, [a, b, c]) { // rampa empinada al techo del cava; al lado, un carro que se salta
-    return { largo: 32, malta: enTecho(a, 27.6, TECHO_CAVA), objetos: [
-      ...subida(a, 2, 21, TECHO_CAVA),
-      carro(b, 12), ...arco(b, 12 + CARRO / 2), ...linea(c, 4, 12),
+    return { largo: 39, malta: enTecho(a, 34, TECHO_CAVA), objetos: [
+      ...subida(a, 2, 28, TECHO_CAVA),
+      carro(b, 14), ...arco(b, 14 + CARRO / 2), ...linea(c, 4, 15),
     ] };
   },
   escalon(nivel, azar, [a, b, c]) { // del techo de un bus se brinca al del cava, que está más alto
-    return { largo: 40, malta: enTecho(a, 36, TECHO_CAVA), objetos: [
-      ...subida(a, 2, 15), obstaculo('largo', a, 23, 14, TECHO_CAVA),
-      ...arco(a, 22).slice(0, 4).map(o => ({ ...o, y: o.y + TECHO })), ...sobreTecho(a, 27.5, 5, TECHO_CAVA),
-      obstaculo('bloque', b, 20), ...linea(c, 6, 14),
+    return { largo: 50, malta: enTecho(a, 43, TECHO_CAVA), objetos: [
+      ...subida(a, 2, 20), obstaculo('largo', a, 28, 19, TECHO_CAVA),
+      ...arco(a, 27).slice(0, 4).map(o => ({ ...o, y: o.y + TECHO })), ...sobreTecho(a, 32.5, 7, TECHO_CAVA),
+      obstaculo('bloque', b, 24), ...linea(c, 6, 18),
     ] };
   },
   carros(nivel, azar, [a, b, c]) { // carros estacionados: se saltan (o se busca el hueco)
     return { largo: 24, objetos: [
       carro(a, 3), carro(b, 3), obstaculo('bloque', c, 3), ...arco(a, 3 + CARRO / 2),
       carro(c, 19), carro(b, 19), ...linea(a, 12, 5),
+    ] };
+  },
+  combo(nivel, azar, [a, b, c]) { // cambiarse y saltar; enseguida, cambiarse al vecino y deslizarse
+    const sigue = c === 0 ? (azar() < 0.5 ? -1 : 1) : 0, otro = -c - sigue; // los tres carriles suman 0
+    // la primera fila va a 10 m de la entrada: da tiempo de cruzar dos carriles viniendo de cualquier tramo
+    return { largo: 38, objetos: [
+      obstaculo('bloque', a, 10), obstaculo('bloque', b, 10), obstaculo('bajo', c, 10), ...arco(c, 10),
+      obstaculo('bloque', c, 34), obstaculo('alto', sigue, 34), obstaculo('bloque', otro, 34),
     ] };
   },
   zigzag(nivel, azar, [a, b]) {
@@ -230,11 +270,41 @@ const TRAMOS = {
     ] };
   },
 };
+// Eventos (versión 78): ratos cortos que rompen la monotonía. Solo salen cuando toca (siguienteTramo)
+Object.assign(TRAMOS, {
+  // lluvia de chapas: sin obstáculos; un camino de chapas que cambia de carril y gotas sueltas en los otros
+  lluvia: (_, azar, [a]) => {
+    const b = a === 0 ? (azar() < 0.5 ? -1 : 1) : 0;
+    return { largo: 50, objetos: [a, b, a].flatMap((carril, i) => [...linea(carril, i * 16, 7),
+      ...[-1, 0, 1].filter(c => c !== carril).map((c, k) => chapa(c, i * 16 + 4 + k * 5))]).map(o => ({ ...o, cae: true })) };
+  },
+  // en los techos: dos vehículos largos llenos de chapas y el tercer carril libre
+  lluviaTecho: (_, azar, [a, b]) => ({ largo: 42, objetos: [...subida(a, 0, 34), ...subida(b, 0, 34)]
+    .map(o => (o.clase === 'chapa' && !o.rampa ? { ...o, cae: true } : o)) }),
+  // ráfaga de Bana: filas de dos cafeteras; el carril sin nada va pasando al de al lado y sus chapas lo señalan
+  rafaga: (_, azar) => {
+    let libre = Math.floor(azar() * 3) - 1;
+    const objetos = [];
+    for (let i = 0; i < 4; i++) {
+      const d = 22 + i * 26;
+      objetos.push(...[-1, 0, 1].filter(c => c !== libre).map(c => ({ ...obstaculo('bajo', c, d), cafetera: true })), ...linea(libre, d - 5, 5));
+      libre = libre === 0 ? (azar() < 0.5 ? -1 : 1) : 0;
+    }
+    return { largo: 108, objetos };
+  },
+});
+// cuáles salen en cada escenario, por turnos; el primero pasado el primer minuto (PRIMER_EVENTO, en metros) y luego cada EVENTO_CADA o algo más
+export const EVENTOS_CARRERA = { 1: ['lluvia'], 2: ['lluvia', 'rafaga'], 3: ['lluviaTecho', 'rafaga'], 4: ['rafaga', 'lluviaTecho', 'lluvia'] };
+export const PRIMER_EVENTO = 1200, EVENTO_CADA = 700, EVENTO_VARIA = 300;
 export const NOMBRES_TRAMOS = Object.keys(TRAMOS);
 // dificultad a partir de la cual aparece cada tramo (los que no figuran salen desde el principio)
 // (en el Puente la dificultad no pasa de 2: las combinaciones de bajada rápida no salen en el primer escenario)
-const DESDE = { callejero: 1, intruso: 1, surtido: 1, trampolin: 1, pasillo: 1, serpiente: 1, saltaYagacha: 1, techos: 1, contravia: 1, escalera: 1, embudo: 2, brincoDeTecho: 2, dobleContravia: 2, avalancha: 2,
-  saltaYrueda: 3, saltaRuedaSalta: 4, carros: 1, escalon: 2 };
+const DESDE = { callejero: 1, intruso: 1, surtido: 1, trampolin: 1, pasillo: 1, tunelCava: 1, serpiente: 1, saltaYagacha: 1, techos: 1, contravia: 1, escalera: 1, embudo: 2, brincoDeTecho: 2, dobleContravia: 2, avalancha: 2,
+  saltaYrueda: 3, saltaRuedaSalta: 4, carros: 1, escalon: 2, combo: 3,
+  lluvia: 99, lluviaTecho: 99, rafaga: 99 }; // 99: nunca al azar
+// tramos con gandolas con rampa o efecto túnel: salen con el doble de peso en el sorteo
+export const GANDOLAS = new Set(['rampa', 'techos', 'escalera', 'dosRampas', 'brincoDeTecho', 'cava', 'escalon',
+  'pasillo', 'tunel', 'tunelDoble', 'tunelCava', 'gandolaRampa']);
 // cada [tipo, largo, alto] de vehículo largo que puede salir: se preparan al cargar para no crearlos a media carrera
 export const claveVehiculo = o => `${o.tipo}${o.largo}${o.alto ?? ''}`;
 export function vehiculos() {
@@ -265,23 +335,26 @@ function separar(t, c) {
 
 // `reservado`: carril que debe quedar vacío porque por ahí aún viene un vehículo del tramo anterior
 export function tramo(nivel, azar = Math.random, reservado, nombre, dificultad = nivel) {
-  const opciones = disponibles(dificultad);
+  const opciones = disponibles(dificultad).filter(n => n !== 'paseo') // el respiro solo sale cuando toca
+    .flatMap(n => (GANDOLAS.has(n) ? [n, n] : [n]));
   const elegido = nombre ?? opciones[Math.floor(azar() * opciones.length)];
-  const t = TRAMOS[elegido](nivel, azar, mezclar(azar));
+  const t = TRAMOS[elegido](nivel, azar, mezclar(azar), dificultad);
   t.nombre = elegido;
   if (reservado !== undefined) t.objetos = t.objetos.filter(o => o.carril !== reservado && o.desde !== reservado);
   // sin su vehículo o sin la rampa (se acaban de quitar) no hay Malta
   if (t.malta && (t.malta.carril === reservado || !t.objetos.some(o => o.tipo === 'rampa'))) t.malta = undefined;
   if (t.reservado === reservado) t.reservado = undefined;
+  // el modelo se elige aquí porque de él depende el largo del choque; el que cambia de carril es el bus claro
+  for (const o of t.objetos) if (o.tipo === 'bloque' && o.modelo === undefined) conModelo(o, o.desde === undefined ? REPARTO[Math.floor(azar() * REPARTO.length)] : 2);
   return t;
 }
 
 // los que exigen reaccionar seguido; tras DUROS_SEGUIDOS de ellos sale un paseo de respiro
-export const DIFICILES = new Set(['convoy', 'techos', 'contravia', 'saltaYagacha', 'serpiente', 'embudo', 'surtido', 'pasillo', 'brincoDeTecho', 'dobleContravia', 'avalancha', 'huecos', 'callejero', 'intruso',
-  'saltaYrueda', 'saltaRuedaSalta', 'escalon', 'carros']);
-export const DUROS_SEGUIDOS = 3;
-// espacio entre tramos, en segundos de carrera según el escenario (nunca menos de 12 m). El Puente sigue como antes
-export const HUECO = [0.75, 0.7, 0.62, 0.55];
+export const DIFICILES = new Set(['convoy', 'techos', 'contravia', 'saltaYagacha', 'serpiente', 'embudo', 'surtido', 'pasillo', 'tunel', 'tunelCava', 'brincoDeTecho', 'dobleContravia', 'avalancha', 'huecos', 'callejero', 'intruso',
+  'saltaYrueda', 'saltaRuedaSalta', 'escalon', 'carros', 'combo', 'rafaga']);
+export const DUROS_SEGUIDOS = 4;
+// espacio entre tramos, en segundos de carrera según el escenario (nunca menos de 12 m)
+export const HUECO = [0.7, 0.6, 0.52, 0.46];
 export const huecoDe = (nivel, velocidad) => Math.max(12, velocidad * HUECO[Math.min(HUECO.length, nivel) - 1]);
 // rareza de la Malta, en metros: la primera desde MALTA_DESDE, otra no antes de MALTA_CADA, y aun así
 // solo con probabilidad MALTA_AZAR en cada sitio de riesgo
@@ -300,7 +373,11 @@ export function siguienteTramo(c, azar = Math.random) {
   const token = infinito && !zona && c.tramos > 0 && c.duros < DUROS_SEGUIDOS && c.reservado === undefined && c.siguiente >= c.token;
   const combinados = infinito && COMBINADOS.filter(n => n !== c.ultimo);
   // tramo por medio, una oleada de tráfico
-  const obligado = c.tramos === 0 ? 'filas' : c.duros >= DUROS_SEGUIDOS ? 'paseo' : token ? 'brincoDeTecho'
+  // con `c.evento` (metros desde los que toca), un evento; nunca en la persecución final ni pisando lo reservado
+  const turno = EVENTOS_CARRERA[nivel];
+  const evento = c.siguiente >= c.evento && !zona && !token && c.tramos > 0 && c.duros < DUROS_SEGUIDOS && c.reservado === undefined
+    && (infinito || c.siguiente < FINAL - 200) ? turno[(c.eventos ?? 0) % turno.length] : undefined;
+  const obligado = c.tramos === 0 ? 'filas' : c.duros >= DUROS_SEGUIDOS ? 'paseo' : token ? 'brincoDeTecho' : evento ? evento
     : !zona && c.ultimo !== 'oleada' ? 'oleada'
     : infinito && azar() < combinadosDe(c.siguiente - c.infinito) ? combinados[Math.floor(azar() * combinados.length)] : undefined;
   let t = zona ? cafeteras(azar) : undefined;
@@ -314,6 +391,11 @@ export function siguienteTramo(c, azar = Math.random) {
     t.objetos.push({ clase: 'token', tipo: 'token', ...t.token });
     c.token = Infinity;
   }
+  if (evento) {
+    t.evento = evento;
+    c.eventos = (c.eventos ?? 0) + 1;
+    c.evento = c.siguiente + EVENTO_CADA + azar() * EVENTO_VARIA;
+  }
   ponerEnMarcha(t, c, azar, c.proporcion); // c.proporcion: solo en las pruebas
   if (c.siguiente !== undefined) separar(t, c);
   c.ultimo = t.nombre;
@@ -322,17 +404,20 @@ export function siguienteTramo(c, azar = Math.random) {
   return t;
 }
 
-export const RADIO_REVIVIR = 30;
+export const RADIO_REVIVIR = 48, RADIO_TABLA = 30; // lo que limpian al revivir y al romperse la tabla 67
 // lo que se lleva la espuma al revivir: todo obstáculo que toque el radio. Si cae una rampa, también su
 // vehículo (sin ella el carril quedaría cerrado) y ninguna Malta se queda flotando sin techo
-export function aLimpiar(objetos, recorrido) {
+export function aLimpiar(objetos, recorrido, radio = RADIO_REVIVIR) {
   const cerca = o => {
     const falta = (o.d - recorrido) * factorDe(o);
-    return falta <= RADIO_REVIVIR && falta + (o.largo || 0) >= -RADIO_REVIVIR;
+    return falta <= radio && falta + (o.largo || 0) >= -radio;
   };
   const fuera = new Set(objetos.filter(o => (o.clase === 'obstaculo' || o.clase === 'malta') && cerca(o)));
   for (const r of [...fuera]) if (r.tipo === 'rampa')
     for (const o of objetos) if (o.tipo === 'largo' && o.carril === r.carril && Math.abs(o.d - r.d - r.largo) < 0.1) fuera.add(o);
   for (const m of objetos) if (m.clase === 'malta' && [...fuera].some(o => o.tipo === 'largo' && o.carril === m.carril && m.d >= o.d && m.d <= o.d + o.largo)) fuera.add(m);
+  // ni chapas de rampa o de techo colgando de un vehículo que ya no está
+  const bajo = c => [...fuera].some(o => (o.tipo === 'rampa' || o.tipo === 'largo') && o.carril === c.carril && c.d >= o.d && c.d <= o.d + o.largo);
+  for (const c of objetos) if (c.clase === 'chapa' && (c.rampa || c.piso !== undefined) && bajo(c)) fuera.add(c);
   return [...fuera];
 }

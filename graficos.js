@@ -1,12 +1,29 @@
 // Acabado visual: mundo curvado, sombras, cielo y contorno de dibujo. Todo barato para celular.
 import * as THREE from 'three';
 
-const CURVA = 0.0023; // cuánto cae el mundo con la distancia
-// se mete en el sombreador que usan todas las mallas, antes de que se compile ninguno
+export const CURVA = 0.0023; // cuánto cae el mundo con la distancia
+const CERCA = 7; // metros desde la cámara sin curvar: ahí va Homer
+// curva lateral (x; cuánta y cuándo, en curva.js), compartida por todos los sombreadores:
+// three copia la envoltura { value } de cada uniforme, pero no el objeto de dentro (no es un Vector2)
+export const curvaLado = { value: { x: 0, y: 0 } };
+// se mete en el sombreador que usan todas las mallas, antes de que se compile ninguno.
+// Un ShaderMaterial propio tiene que incluir <common> y llevar curvaLado en sus uniformes (efectos.js)
+THREE.ShaderChunk.common = `uniform vec2 curvaLado;\n${THREE.ShaderChunk.common}`;
+for (const s of Object.values(THREE.ShaderLib)) s.uniforms.curvaLado = curvaLado;
 THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('gl_Position = projectionMatrix * mvPosition;',
-  `float lejos = max( 0.0, - mvPosition.z - 7.0 );
+  `float lejos = max( 0.0, - mvPosition.z - ${CERCA}.0 );
+mvPosition.x += curvaLado.x * lejos * lejos;
 mvPosition.y -= ${CURVA} * lejos * lejos;
 gl_Position = projectionMatrix * mvPosition;`);
+// three descarta lo que queda fuera de cámara sin saber de la curva: se le da de margen lo que se corre de lado
+const cabe = THREE.Frustum.prototype.intersectsSphere;
+THREE.Frustum.prototype.intersectsSphere = function (esfera) {
+  const radio = esfera.radius, lejos = Math.max(0, this.planes[5].distanceToPoint(esfera.center) + radio - CERCA); // 5: plano cercano
+  esfera.radius = radio + Math.abs(curvaLado.value.x) * lejos * lejos;
+  const si = cabe.call(this, esfera);
+  esfera.radius = radio;
+  return si;
+};
 
 export function lienzo(w, h, dibujar) {
   const c = document.createElement('canvas');
@@ -66,12 +83,28 @@ export function sombraGuia(ancho, largo) {
   return m;
 }
 
+// de noche los personajes se ven: un poco de su propio color y una orilla azulada, como de luna (de 0 a 1; lo pone clima.js).
+// Va en su sombreador: sin luces, mallas ni dibujos de más, y de día no cambia nada
+export const luzNoche = { value: 0 };
+function brillarDeNoche(material) {
+  material.onBeforeCompile = s => {
+    s.uniforms.luzNoche = luzNoche;
+    const marca = '#include <emissivemap_fragment>';
+    s.fragmentShader = `uniform float luzNoche;
+${s.fragmentShader.replace(marca, `${marca}
+float orilla = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
+totalEmissiveRadiance += luzNoche * ( diffuseColor.rgb * 0.18 + vec3( 0.16, 0.27, 0.55 ) * orilla * orilla * orilla );`)}`;
+  };
+  material.customProgramCacheKey = () => 'brilloDeNoche';
+}
+
 // línea negra alrededor del personaje, como en los dibujos: una copia un poco más gorda vista por dentro
-const HUNDIDO = '0.07'; // metros; menos deja grietas, mucho más borra las líneas entre brazo y cuerpo
+const HUNDIDO = '0.45'; // metros: así la línea solo sale en el borde de fuera; con menos se dibujaba también entre brazo, camisa y cuerpo
 export function contorno(raiz) {
   const mallas = [];
   raiz.traverse(o => { if (o.isSkinnedMesh) mallas.push(o); });
   for (const o of mallas) {
+    brillarDeNoche(o.material);
     o.geometry.computeBoundingBox();
     const tam = o.geometry.boundingBox.getSize(new THREE.Vector3());
     const grosor = (Math.max(tam.x, tam.y, tam.z) * 0.0055).toFixed(6);

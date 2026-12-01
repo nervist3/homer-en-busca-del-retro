@@ -20,7 +20,7 @@ export const giroDe = (distancia, { ry, rz }) => distancia * 2 / (ry + rz) % (Ma
 
 // cambio de carril en vivo, en z (Homer está en 0): primero avisa con la luz y luego se mueve
 export const LUZ = -45;
-export const CRUCE_BUS = [-36, -18];
+export const CRUCE_BUS = [-39, -20];
 export const LADEO_BUS = 3.5 * Math.PI / 180;
 // avance de lado (0..1), si la luz está encendida y cuánto se inclina la carrocería
 export function maniobra(z, calma) {

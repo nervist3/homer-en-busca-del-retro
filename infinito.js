@@ -5,9 +5,9 @@ import { NIVELES, METROS_POR_NIVEL, TOPE, TOPE_TURBO, climaEn } from './logica.j
 export const FESTEJO = 6; // segundos de celebración (Bana se rinde, Homer festeja con los perros) antes del infinito
 
 // Velocidad: sigue desde la de la persecución (TOPE) y sube 1 m/s cada SUBE_CADA metros y con cada huida del
-// token, hasta VEL_MAX. Tope técnico: a 36 m/s simular.test.js pasa todos los pares de tramos a 60, 30 y 20
+// token, hasta VEL_MAX. Tope técnico: a 38 m/s simular.test.js pasa todos los pares de tramos a 60, 30 y 20
 // cuadros por segundo (el juego nunca da pasos de más de 0,05 s) y carreras infinitas con lo que tira Bana;
-// a 46 m/s ya hay pares sin camino. Con la Monster tampoco se pasa de aquí
+// por encima de 39 el vehículo más rápido se vería menos de REACCION_VISTA (marcha.js). Con la Monster tampoco se pasa
 export const VEL_MAX = TOPE_TURBO;
 export const SUBE_CADA = 500;
 export const velocidadInfinito = (extra, huidas = 0, turbo = 1) =>
@@ -57,4 +57,46 @@ export function glitch(t, calma, s) {
   s.separa = 0.06 + ruido(k + 3) * 0.1;
   s.pulso = 1.3;
   return s;
+}
+
+// Arranque del Modo Infinito (2,4 s): el Token Pirata aparece pegado a la cámara («en tu cara») y sale disparado
+// hacia adelante. Sin gráficos: devuelve posición, escala, giros y señales de sacudida/destello/estela
+export const INTRO_TOKEN = 2.4;
+const suave = u => u * u * (3 - 2 * u);
+export function introToken(t, calma = false) {
+  if (!(t >= 0) || t >= INTRO_TOKEN) {
+    return { activo: false, x: 0, y: 3.3, z: -65, escala: 0.45, giroY: 0, giroZ: 0, sacude: 0, destello: false, estela: false };
+  }
+  const u = t / INTRO_TOKEN;
+  if (u < 0.35) { // frente a la cámara (en tu cara): entra con golpe y se sostiene un instante
+    const p = suave(u / 0.35);
+    const rebote = calma ? p : p + Math.sin(p * Math.PI) * 0.22;
+    return {
+      activo: true,
+      x: 0,
+      y: 3.35 - 0.1 * p,
+      z: 4.5 - 0.7 * p,
+      escala: 0.35 + 0.9 * rebote,
+      giroY: calma ? 0 : u * Math.PI * 5,
+      giroZ: calma ? 0 : Math.sin(p * Math.PI * 2) * 0.18,
+      sacude: calma ? 0 : u < 0.14 ? 0.2 : 0,
+      destello: false,
+      estela: false,
+    };
+  }
+  // sale disparado hacia el fondo con giro y estela
+  const v = (u - 0.35) / 0.65;
+  const impulso = v * v * (2.2 - 1.2 * v);
+  return {
+    activo: true,
+    x: calma ? 0 : Math.sin(v * Math.PI * 2) * 1.35 * (1 - v * 0.4),
+    y: 3.25 - Math.sin(v * Math.PI) * 0.9 + v * 1.1,
+    z: 3.8 - 66 * impulso,
+    escala: 1.25 - 0.8 * v,
+    giroY: calma ? 0 : u * Math.PI * 6,
+    giroZ: calma ? 0 : Math.sin(v * Math.PI * 3) * 0.26,
+    sacude: calma ? 0 : v < 0.22 ? 0.28 : 0,
+    destello: true,
+    estela: !calma && v < 0.92,
+  };
 }

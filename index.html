@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Homer en busca del retro</title>
 <style>
-  :root { --anilla: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 34'%3E%3Cpath fill='%23141418' stroke='%23d7dde6' stroke-width='2' fill-rule='evenodd' d='M2 12a10 10 0 0 1 20 0v11a10 10 0 0 1-20 0zM12 6a5 5.5 0 1 0 .01 0zM7 21q5-3 10 0 1 8-5 8t-5-8z'/%3E%3C/svg%3E"); --botella: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 38'%3E%3Cpath fill='%238a4510' stroke='%23ffd9a0' stroke-width='1.5' d='M6 4h6v8l5 8v15a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V20l5-8z'/%3E%3Cpath fill='%23d7dde6' d='M5 1h8v4H5z'/%3E%3Cpath fill='%23ffd21e' d='M1 23h16v8H1z'/%3E%3C/svg%3E"); }
+  :root { --anilla: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 34'%3E%3Cpath fill='%23141418' stroke='%23ffd000' stroke-width='3' fill-rule='evenodd' d='M2 12a10 10 0 0 1 20 0v11a10 10 0 0 1-20 0zM12 6a5 5.5 0 1 0 .01 0zM7 21q5-3 10 0 1 8-5 8t-5-8z'/%3E%3C/svg%3E"); --botella: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 38'%3E%3Cpath fill='%238a4510' stroke='%23ffd9a0' stroke-width='1.5' d='M6 4h6v8l5 8v15a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V20l5-8z'/%3E%3Cpath fill='%23d7dde6' d='M5 1h8v4H5z'/%3E%3Cpath fill='%23ffd21e' d='M1 23h16v8H1z'/%3E%3C/svg%3E"); }
   /* estilo arcade/cómic (versión 31): letras gruesas con contorno, cajas inclinadas y sombras sólidas. Solo fuentes del sistema */
   :root { --tinta: #0a0a0a; --amarillo: #ffd21e; --cian: #3dfcff; --rosa: #ff3fb4; --papel: #fff7dc; --noche: #140a30;
     --sombra: 4px 4px 0 #000; --inclina: skewX(-6deg); --letra: "Arial Black", "Segoe UI Black", "Helvetica Neue", system-ui, sans-serif; }
@@ -19,7 +19,7 @@
   #marcador { top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; font: 900 16px/1 var(--letra); font-variant-numeric: tabular-nums; }
   #marcador[hidden] { display: none; }
   #marcador span { background: var(--tinta); border: 2px solid #fff; border-radius: 6px; box-shadow: 3px 3px 0 #000; padding: 6px 10px; white-space: nowrap; }
-  #marcador #puntos { position: absolute; left: 50%; translate: -50% 0; transform-origin: center; font-size: 28px; letter-spacing: -1px; background: none; border: 0; box-shadow: none; padding: 0; text-shadow: 3px 3px 0 #000; }
+  #marcador #puntos { position: absolute; left: 50%; translate: -50% 0; transform-origin: center; font-size: 28px; letter-spacing: -1px; background: #0009; border: 0; box-shadow: none; padding: 0 5px; text-shadow: 3px 3px 0 #000; }
   #marcador #puntos.largo { font-size: 21px; }
   #marcador #multi { background: var(--amarillo); color: #111; text-shadow: none; border-color: #000; }
   #marcador #maltas { margin: 0 auto 0 6px; }
@@ -27,8 +27,11 @@
   #marcador #nivel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #chapas::before { content: ''; display: inline-block; width: 13px; height: 19px; margin-right: 6px; vertical-align: -4px; background: var(--anilla) center / contain no-repeat; }
   #maltas::before { content: ''; display: inline-block; width: 9px; height: 19px; margin-right: 5px; vertical-align: -4px; background: var(--botella) center / contain no-repeat; }
-  /* poderes activos: columna izquierda, sin llegar a los botones de arriba a la derecha */
-  #poder { top: calc(env(safe-area-inset-top) + 54px); left: 12px; right: 240px; font-weight: 800; }
+  /* avisos de la carrera, uno debajo de otro bajo los botones de arriba: así nunca se pisan */
+  #avisos { top: calc(env(safe-area-inset-top) + 98px); left: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  /* poderes activos: en fila */
+  #poder { display: flex; flex-wrap: wrap; font-weight: 800; }
+  #poder:not(:has(.ficha:not([hidden]))) { display: none; }
   .ficha { display: inline-flex; gap: 6px; align-items: center; margin: 0 6px 6px 0; padding: 3px 9px 3px 3px; background: var(--tinta); border: 2px solid var(--color); border-radius: 6px; box-shadow: 3px 3px 0 #000; }
   .ficha[hidden] { display: none; }
   .ficha.acaba { border-color: #fff; animation: latido .3s ease-in-out infinite alternate; }
@@ -37,14 +40,16 @@
   .ficha span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ficha i { width: 46px; height: 7px; border-radius: 2px; background: var(--color); transform-origin: left; }
   /* las 5 caritas Verity de la persecución final: apagadas hasta recogerlas */
-  #caritas { top: calc(env(safe-area-inset-top) + 102px); right: 12px; display: flex; align-items: center; gap: 3px; padding: 4px 8px; background: var(--tinta); border: 3px solid var(--amarillo); box-shadow: var(--sombra); transform: var(--inclina); }
+  #caritas { align-self: flex-end; display: flex; align-items: center; gap: 3px; padding: 4px 8px; background: var(--tinta); border: 3px solid var(--amarillo); box-shadow: var(--sombra); transform: var(--inclina); }
   #caritas::before { content: 'VERITY'; margin-right: 4px; font: 900 11px var(--letra); color: var(--amarillo); }
   #caritas[hidden] { display: none; }
   #caritas i { font-style: normal; width: 26px; height: 26px; display: grid; place-items: center; font-size: 17px; border-radius: 50%; filter: grayscale(1) brightness(.55); transition: transform .2s ease-out; }
   #caritas i.lleva { filter: none; background: var(--amarillo); box-shadow: 0 0 0 2px #000; transform: scale(1.12); }
   /* avisos y frases de Bana: globo de cómic */
-  #bana { top: 22%; left: 50%; transform: translateX(-50%) var(--inclina); background: #fff; color: #111; text-shadow: none; border: 3px solid #000; border-radius: 4px; box-shadow: var(--sombra); padding: 8px 14px; max-width: 80%; width: max-content; text-align: center; font-weight: 800; }
+  #bana { transform: var(--inclina); animation: asoma .25s ease-out; font-size: 14px; background: #fff; color: #111; text-shadow: none; border: 3px solid #000; border-radius: 4px; box-shadow: var(--sombra); padding: 8px 14px; max-width: 62%; width: max-content; text-align: left; font-weight: 800; }
+  @keyframes asoma { from { translate: -110% 0; } }
   #bana[hidden] { display: none; }
+  body.corriendo canvas { cursor: none; }
 
   /* ---------- letreros ---------- */
   #rayos { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: repeating-conic-gradient(#ffe23a 0 3deg, #ffe23a00 5deg 13deg, #ffe23a 15deg); -webkit-mask-image: radial-gradient(#0000 45%, #000 80%); mask-image: radial-gradient(#0000 45%, #000 80%); }
@@ -52,14 +57,18 @@
   #peligro { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 70px 18px #e1111199; animation: latido .8s ease-in-out infinite alternate; }
   @keyframes latido { from { opacity: .45; } to { opacity: 1; } }
   #peligro[hidden], #cuenta[hidden] { display: none; }
+  /* Monster: borde verde suave y quieto */
+  #verde { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 60px 12px #39ff1466; }
+  #verde[hidden] { display: none; }
   #cuenta { top: 32%; left: 0; right: 0; text-align: center; font-size: 120px; color: var(--amarillo); -webkit-text-stroke-width: 6px; text-shadow: 6px 6px 0 #000; }
   /* ¡Raspando!: placa amarilla que salta; en racha (x3 o más) se pone rosada */
-  #premio { top: 40%; left: 50%; translate: -50% 0; width: max-content; max-width: 92%; white-space: nowrap; font: 900 18px/1.1 var(--letra); color: #111; text-shadow: none; text-transform: uppercase; background: var(--amarillo); border: 3px solid #000; box-shadow: var(--sombra); padding: 8px 14px; transform: var(--inclina) rotate(-3deg); opacity: 0; }
-  #premio.combo { background: var(--rosa); color: #fff; text-shadow: 2px 2px 0 #000; font-size: 20px; }
+  #premio { top: max(52%, calc(env(safe-area-inset-top) + 366px)); left: 50%; translate: -50% 0; width: max-content; max-width: 84%; text-align: center; font: 900 18px/1.1 var(--letra); color: #111; text-shadow: none; text-transform: uppercase; background: var(--amarillo); border: 3px solid #000; box-shadow: var(--sombra); padding: 8px 14px; transform: var(--inclina) rotate(-3deg); opacity: 0; }
+  #premio.combo { background: var(--rosa); color: #fff; text-shadow: 2px 2px 0 #000; font-size: 17px; }
   #premio.activo { animation: raspa .95s ease-out; }
   @keyframes raspa { 0% { opacity: 0; scale: .3; } 12% { opacity: 1; scale: 1.25; } 24% { scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; scale: 1; translate: -50% -34px; } }
-  #anuncio { top: 29%; left: 8px; right: 8px; text-align: center; font-size: 36px; opacity: 0; text-shadow: 4px 4px 0 #000; }
-  #anuncio.record { color: var(--amarillo); font-size: 42px; }
+  #anuncio { top: max(31%, calc(env(safe-area-inset-top) + 262px)); left: 8px; right: 8px; text-align: center; font-size: 36px; opacity: 0; text-shadow: 4px 4px 0 #000; }
+  #anuncio.record { color: var(--amarillo); font-size: clamp(30px, 8.6vw, 42px); }
+  body:has(#cuenta:not([hidden])) #anuncio { visibility: hidden; } /* manda la cuenta atrás */
   #anuncio.activo { animation: anuncia 2.2s ease-out; }
   /* Modo Infinito: letrero de neón y metros extra */
   #anuncio.infinito { color: var(--cian); font-size: 40px; text-shadow: 4px 4px 0 var(--rosa); }
@@ -73,6 +82,11 @@
   #golpe.activo { animation: destello .6s ease-out; }
   @keyframes destello { from { opacity: .55; } to { opacity: 0; } }
 
+  /* cuánto falta para tu carrera más larga: abajo, entre los botones de la tabla y la ventaja */
+  #marca { bottom: calc(env(safe-area-inset-bottom) + 88px); left: 50%; translate: -50% 0; width: max-content; max-width: 90%; font: 900 12px/1.2 var(--letra); color: var(--amarillo); text-shadow: none; background: var(--tinta); border: 2px solid var(--amarillo); border-radius: 6px; box-shadow: 3px 3px 0 #000; padding: 6px 10px; }
+  #marca[hidden] { display: none; }
+  body:has(#infinito:not([hidden])) #marca { bottom: calc(env(safe-area-inset-bottom) + 134px); }
+
   /* ---------- botones ---------- */
   button { font: 900 20px/1.1 var(--letra); text-transform: uppercase; letter-spacing: .02em; min-width: 48px; min-height: 52px; padding: 12px 30px; color: #111; background: var(--amarillo); border: 3px solid #000; border-radius: 4px; box-shadow: var(--sombra); transform: var(--inclina); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   button:active:not(:disabled) { translate: 2px 2px; box-shadow: 2px 2px 0 #000; }
@@ -80,6 +94,10 @@
   button:disabled { opacity: .5; cursor: default; }
   button[hidden], #lista[hidden] { display: none; }
   #jugar { font-size: clamp(20px, 6.2vw, 26px); min-height: 60px; padding: 14px 26px; max-width: 100%; }
+  button.infinitoBtn { background: linear-gradient(135deg, #1b1042, #4d135e); color: var(--cian); border-color: var(--rosa); font-size: clamp(16px, 4.8vw, 20px); min-height: 48px; padding: 10px 22px; text-shadow: 2px 2px 0 #000; }
+  button.infinitoBtn.bloqueado { background: #262535; color: #c7c4d8; border-color: #66627a; text-shadow: none; }
+  .notaInfinito { display: block; max-width: 320px; font-size: 12px; font-weight: 700; line-height: 1.25; color: #f6e7ff; text-shadow: 1px 1px 0 #000; margin-top: -2px; }
+  .notaInfinito[hidden] { display: none; }
   button.segundo { background: #fff; font-size: 16px; padding: 10px 22px; }
   .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 340px); }
   .fila button.segundo { padding: 10px 6px; }
@@ -94,6 +112,8 @@
   #tabla { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 18px; padding: 14px 16px; background: #0b6b3a; color: #fff; text-shadow: 2px 2px 0 #000; }
   #tabla[hidden] { display: none; }
   #ventaja { position: fixed; left: 14px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 18px; padding: 14px 16px; }
+  /* cada uno en su mitad: un nombre de tabla largo baja a dos renglones */
+  #tabla, #ventaja { max-width: calc(50% - 22px); font-size: 15px; padding: 10px 12px; }
 
   /* ---------- pantallas ----------
      arriba quedan 100 px libres para los botones de sonido, efectos y ahorro; las listas se desplazan dentro de su caja */
@@ -106,11 +126,20 @@
   #botones { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; }
   #botones[inert] { opacity: .5; }
   /* en el menú el centro queda libre para ver a Homer */
-  #pantalla[data-modo="inicio"], #pantalla[data-modo="victoria"] { justify-content: flex-start; background: linear-gradient(#000c, #0000 30%, #0000 52%, #000d 72%); padding-bottom: calc(env(safe-area-inset-bottom) + 20px); }
-  #pantalla[data-modo="inicio"] #texto, #pantalla[data-modo="victoria"] #texto { margin-top: auto; font-size: 14px; padding: 10px 14px; }
-  #pantalla[data-modo="inicio"] #texto::before, #pantalla[data-modo="victoria"] #texto::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #140a30e6; border: 3px solid #000; box-shadow: var(--sombra); transform: var(--inclina); }
-  #pantalla[data-modo="inicio"] #texto span:last-child { font-size: 12px; color: #ffe98a; } /* la versión */
-  #pantalla[data-modo="tienda"], #pantalla[data-modo="misiones"], #pantalla[data-modo="perfil"], #pantalla[data-modo="records"], #pantalla[data-modo="pausa"], #pantalla[data-modo="fin"] { justify-content: flex-start; gap: 10px; }
+  #pantalla[data-modo="inicio"], #pantalla[data-modo="prueba"], #pantalla[data-modo="victoria"] { justify-content: flex-start; background: linear-gradient(#000c, #0000 30%, #0000 52%, #000d 72%); padding-bottom: calc(env(safe-area-inset-bottom) + 20px); }
+  #pantalla[data-modo="inicio"] #texto, #pantalla[data-modo="prueba"] #texto, #pantalla[data-modo="victoria"] #texto { margin-top: auto; font-size: 14px; padding: 10px 14px; }
+  #pantalla[data-modo="inicio"] #texto::before, #pantalla[data-modo="prueba"] #texto::before, #pantalla[data-modo="victoria"] #texto::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #140a30e6; border: 3px solid #000; box-shadow: var(--sombra); transform: var(--inclina); }
+  #pantalla[data-modo="inicio"] #texto span:last-child { font-size: 11px; color: #ffe98a; } /* la versión */
+  /* menú: las cifras en fichas, el botón de jugar late y un punto avisa del premio por cobrar */
+  .cifras { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .cifras b { white-space: nowrap; padding: 4px 8px; font: 900 13px/1.2 var(--letra); font-variant-numeric: tabular-nums; color: #111; text-shadow: none; background: var(--amarillo); border: 2px solid #000; border-radius: 4px; transform: var(--inclina); }
+  .cifras i { font: 800 10px system-ui, sans-serif; text-transform: uppercase; }
+  #pantalla[data-modo="inicio"] #jugar:not(:disabled) { animation: llama 1.6s ease-in-out infinite alternate; }
+  body.ahorro #pantalla[data-modo] #jugar:not(:disabled) { animation: none; } /* tiene que pesar más que la regla de arriba */
+  @keyframes llama { to { scale: 1.06; } }
+  .porCobrar { position: relative; }
+  .porCobrar::after { content: ''; position: absolute; top: -7px; right: -5px; width: 14px; height: 14px; border-radius: 50%; background: #ff2d2d; border: 3px solid #000; }
+  #pantalla[data-modo="tienda"], #pantalla[data-modo="album"], #pantalla[data-modo="misiones"], #pantalla[data-modo="perfil"], #pantalla[data-modo="records"], #pantalla[data-modo="pausa"], #pantalla[data-modo="fin"] { justify-content: flex-start; gap: 10px; }
   #pantalla[data-modo="fin"] h1 { color: #ff5a4a; }
   /* revivir: neón arcade con la cuenta enorme */
   #pantalla[data-modo="revivir"] { background: radial-gradient(#ff3fb426 1.5px, #0000 1.8px) 0 0 / 12px 12px, #14052eeb; }
@@ -130,19 +159,115 @@
   #lista small { font-size: 13px; color: #333; }
   #lista button { flex: none; max-width: 48%; font-size: 14px; padding: 10px 12px; min-height: 48px; }
   #lista button.seguro { background: var(--rosa); color: #fff; text-shadow: 1px 1px 0 #000; }
-  .muestra { flex: none; width: 44px; height: 30px; display: grid; place-items: center; border: 3px solid; border-radius: 6px; text-shadow: none; font-family: var(--letra); }
+  #lista button.muestra { width: 48px; min-width: 48px; height: 48px; padding: 0; display: grid; place-items: center; font-size: 16px; border: 3px solid; border-radius: 6px; box-shadow: none; transform: none; }
   .puesto { flex: none; width: 46px; font-size: 22px; color: var(--amarillo); text-align: center; text-shadow: 2px 2px 0 #000; }
   #lista progress { appearance: none; width: min(240px, 56vw); height: 10px; border: 2px solid #000; border-radius: 0; background: #fff; }
   #lista progress::-webkit-progress-bar { background: #fff; }
   #lista progress::-webkit-progress-value { background: var(--rosa); }
   #lista progress::-moz-progress-bar { background: var(--rosa); }
 
+  /* álbum: estampas en dos o tres columnas */
+  #pantalla[data-modo="album"] #lista:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); align-content: start; }
+  #pantalla[data-modo="album"] #lista li { padding: 0; }
+  #pantalla[data-modo="album"] #lista li::before { display: none; }
+  #pantalla[data-modo="album"] #lista button { width: 100%; max-width: none; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; background: var(--papel); transform: none; opacity: 1; }
+  #lista button img, #lista button b { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 45%; border: 2px solid #000; box-sizing: border-box; }
+  #lista button b { display: grid; place-items: center; font-size: 34px; background: #2a1d52; }
+  #lista button strong { font-size: 12px; line-height: 1.2; text-transform: none; }
+
+  /* ---------- historia: viñetas (encima de todo) y tarjeta de capítulo (arriba, en el cielo) ---------- */
+  #historia { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 16px 16px calc(env(safe-area-inset-bottom) + 18px); background: linear-gradient(#0000 55%, #000c 82%); }
+  #historia[hidden], #historia img[hidden], #capitulo[hidden], #capitulo img[hidden] { display: none; }
+  /* el dibujo ocupa lo que deja libre la carta: así el texto nunca tapa las caras */
+  #historia img { flex: 1 1 0; min-height: 0; width: 100%; margin-bottom: 10px; object-fit: contain; }
+  #historia:has(img:not([hidden])) { background: #140a30; }
+  .carta { position: relative; width: min(100%, 400px); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; color: #111; background: var(--papel); border: 3px solid #000; box-shadow: var(--sombra); }
+  .carta h2 { margin: 0; font: 900 22px/1.1 var(--letra); text-transform: uppercase; }
+  .carta p { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.35; }
+  .carta div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  #cuentoPaso { white-space: nowrap; font-weight: 800; }
+  .carta button { padding: 10px 20px; font-size: 16px; min-height: 48px; }
+  /* arriba, entre los botones y el horizonte: nunca tapa la pista */
+  #capitulo { align-self: center; width: 100%; box-sizing: border-box; max-width: 400px; display: grid; grid-template-columns: auto 1fr; align-content: center; column-gap: 10px; padding: 8px 10px; text-align: left; color: #111; text-shadow: none; background: var(--papel); border: 3px solid #000; box-shadow: var(--sombra); animation: asomaCapitulo .3s ease-out; }
+  #capitulo img { grid-row: span 2; width: auto; height: 76px; align-self: center; }
+  #capitulo b { grid-column: 2; font: 900 13px/1.2 var(--letra); text-transform: uppercase; }
+  #capitulo span { grid-column: 2; font-size: 13px; font-weight: 700; }
+  body:has(#capitulo:not([hidden])) #bana { display: none; }
+  @keyframes asomaCapitulo { from { opacity: 0; scale: .6; } }
+
+  /* celulares angostos: marcador más apretado para que el puntaje no pise las Maltas; premio más chico */
+  @media (max-width: 360px) {
+    #marcador { font-size: 14px; }
+    #marcador span { padding: 5px 6px; }
+    #marcador #puntos { font-size: 22px; padding: 0 3px; }
+    #marcador #puntos.largo { font-size: 17px; }
+    #premio, #premio.combo { font-size: 15px; }
+    #anuncio.record, #anuncio.infinito { font-size: 32px; }
+    .ficha i { width: 20px; } /* caben cuatro poderes por fila */
+    #infinito { font-size: 10px; letter-spacing: 0; }
+    .carta button, .carta button.segundo { padding: 10px 10px; font-size: 13px; letter-spacing: 0; }
+  }
+
+  @media (max-width: 340px) {
+    #marcador { font-size: 12px; }
+    #marcador span { padding: 4px; }
+    #marcador #puntos.largo { font-size: 15px; }
+  }
+
+  @media (max-width: 400px) {
+    #marcador #puntos.largo { font-size: 18px; }
+  }
+
+  /* pantallas bajitas: al chocar las misiones quedaban aplastadas y empujaban los botones; se ven en «Misiones» */
+  @media (max-height: 640px) {
+    #pantalla[data-modo="fin"] #lista { display: none; }
+    #pantalla[data-modo="fin"] #texto { font-size: 14px; gap: 3px; }
+  }
+
+  /* menú en pantallas bajitas: sin la frase de la historia y con botones más apretados, para que se vea a Homer */
+  @media (max-height: 640px) {
+    #pantalla[data-modo="inicio"] { gap: 8px; padding-bottom: calc(env(safe-area-inset-bottom) + 10px); }
+    #pantalla[data-modo="inicio"] #texto { font-size: 12px; gap: 4px; padding: 6px 10px; }
+    #pantalla[data-modo="inicio"] #texto span:first-child { display: none; }
+    #pantalla[data-modo="inicio"] #botones, #pantalla[data-modo="inicio"] .fila { gap: 8px; }
+    #pantalla[data-modo="inicio"] #jugar { min-height: 50px; padding: 8px 26px; }
+    #pantalla[data-modo="inicio"] .fila button { min-height: 48px; font-size: 14px; padding-block: 6px; }
+    .cifras b { font-size: 11px; padding: 3px 6px; }
+  }
+
+  /* celular acostado: botones de arriba pegados al borde mientras hay un menú, para que quepan las listas */
+  @media (max-height: 400px) {
+    #pantalla { padding-top: 56px; gap: 6px; }
+    #pantalla h1 { font-size: 22px; }
+    body:has(#pantalla:not([hidden])) .icono { top: 4px; }
+    #lista button img, #lista button b { aspect-ratio: 16 / 9; }
+  }
+
+  /* celular acostado, en carrera: avisos a la izquierda de los botones, letreros al centro y abajo entre la ventaja y la tabla */
+  @media (max-height: 500px) and (orientation: landscape) {
+    #avisos { top: calc(env(safe-area-inset-top) + 54px); right: 240px; }
+    #anuncio, #anuncio.record, #anuncio.infinito { top: 50%; font-size: 28px; }
+    #premio, #premio.combo { top: 60%; font-size: 15px; }
+    #infinito, body:has(#infinito) #infinito { bottom: calc(env(safe-area-inset-bottom) + 8px); left: 190px; right: 190px; font-size: 10px; }
+    #infinito b { font-size: 18px; }
+    #marca, body:has(#infinito:not([hidden])) #marca { bottom: calc(env(safe-area-inset-bottom) + 50px); }
+    #tabla, #ventaja { max-width: 170px; }
+  }
+
+  /* angostos: nombres largos de la tienda sin barra de lado */
+  @media (max-width: 360px) {
+    #lista { overflow-x: hidden; }
+    #lista li { gap: 8px; padding: 10px 8px; }
+    #lista button { font-size: 12px; padding: 8px; }
+  }
+
   /* reducir movimiento: sin latidos, saltos ni subidas; los letreros solo aparecen y se van */
   @media (prefers-reduced-motion: reduce) {
-    .ficha.acaba, #peligro, #golpe.activo { animation: none; }
+    .ficha.acaba, #peligro, #golpe.activo, #capitulo { animation: none; }
     #premio.activo, #anuncio.activo { animation-name: aparece; }
     @keyframes aparece { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
     #caritas i { transition: none; }
+    #pantalla[data-modo] #jugar:not(:disabled), #bana { animation: none; }
     button:active:not(:disabled) { translate: none; }
   }
 </style>
@@ -157,15 +282,20 @@
 <div class="capa" id="marcador"><span id="multi">x1</span><span id="maltas">0</span><span id="puntos">0</span><span id="chapas">0</span><span id="nivel">Puente sobre el Lago</span></div>
 <div class="capa" id="anuncio" aria-live="polite"></div>
 <div class="capa" id="infinito" hidden>MODO INFINITO — BUSCANDO TOKEN PIRATA<b id="extra">+0 m</b></div>
-<div class="capa" id="poder" aria-live="polite"></div>
-<div class="capa" id="caritas" role="img" aria-label="Caritas Verity" hidden></div>
-<div class="capa" id="bana" aria-live="polite" hidden></div>
+<div class="capa" id="avisos">
+  <div id="poder" aria-live="polite"></div>
+  <div id="caritas" role="img" aria-label="Caritas Verity" hidden></div>
+  <div id="capitulo" aria-live="polite" hidden><img alt="" hidden><b></b><span></span></div>
+  <div id="bana" aria-live="polite" hidden></div>
+</div>
 <div id="rayos"></div>
 <div id="fogonazo"></div>
 <div id="golpe"></div>
 <div id="peligro" hidden></div>
+<div id="verde" hidden></div>
 <div class="capa" id="cuenta" aria-live="assertive" hidden></div>
 <div class="capa" id="premio" aria-live="polite"></div>
+<div class="capa" id="marca" hidden></div>
 <div id="pantalla">
   <h1 id="titulo">Homer en busca del retro</h1>
   <p id="texto" aria-live="polite"></p>
@@ -173,6 +303,8 @@
   <ul id="lista" hidden></ul>
   <div id="botones">
     <button id="jugar" type="button" disabled>Cargando…</button>
+    <button id="jugarInfinito" type="button" class="infinitoBtn" hidden disabled>Modo Infinito</button>
+    <small id="notaInfinito" class="notaInfinito" hidden></small>
     <div class="fila">
       <button id="abrirTienda" type="button" class="segundo" disabled>Tienda</button>
       <button id="abrirMisiones" type="button" class="segundo" disabled>Misiones</button>
@@ -183,11 +315,19 @@
     <button id="menu" type="button" class="segundo" hidden>Menú</button>
   </div>
 </div>
+<div id="historia" role="dialog" aria-modal="true" aria-labelledby="cuentoTitulo" hidden>
+  <img alt="" hidden>
+  <div class="carta">
+    <h2 id="cuentoTitulo"></h2>
+    <p id="cuento" aria-live="polite"></p>
+    <div><button id="saltarHistoria" type="button" class="segundo">Saltar</button><span id="cuentoPaso"></span><button id="sigue" type="button">Siguiente</button></div>
+  </div>
+</div>
 <button class="icono" id="efectos" type="button">✨</button>
 <button class="icono" id="ahorro" type="button" aria-pressed="false" aria-label="Poner modo ahorro (más fluido en celulares lentos)" title="Modo ahorro">🔋</button>
 <button class="icono" id="mudo" type="button">🔊</button>
 <button class="icono" id="pausa" type="button" aria-label="Pausa" hidden>⏸</button>
-<button id="tabla" type="button" hidden>67</button>
+<button id="tabla" type="button" hidden>Tabla</button>
 <button id="ventaja" type="button" hidden>🚀</button>
 <script type="module" src="juego.js"></script>
 </body>

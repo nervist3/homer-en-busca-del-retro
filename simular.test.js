@@ -1,12 +1,12 @@
 // Dificultad justa (versión 28): siempre hay un camino a la velocidad real, con REACCION segundos entre gestos
 import assert from 'node:assert/strict';
 import { pasable, REACCION } from './simular.js';
-import { tramo, NOMBRES_TRAMOS, siguienteTramo, huecoDe, CALMA, disponibles, MALTA_DESDE } from './tramos.js';
+import { tramo, NOMBRES_TRAMOS, siguienteTramo, huecoDe, HUECO, CARRO, TECHO, TECHO_CAVA, CALMA, disponibles, MALTA_DESDE, EVENTOS_CARRERA, PRIMER_EVENTO } from './tramos.js';
 import { velocidadDe, velocidadReal, nivelDe, NIVELES, METROS_POR_NIVEL as N, TOPE, TOPE_TURBO, climaEn, NOCHE_FIJA } from './logica.js';
-import { tanda, esperaTiro, libreEn } from './bana.js';
+import { tanda, esperaTiro, libreEn, TIRA_DESDE } from './bana.js';
 import { VEL_MAX, velocidadInfinito, proximoToken } from './infinito.js';
 import { CRUCE_BUS } from './ruedas.js';
-import { ponerEnMarcha, censo, MARCHA, ACERCA, reaccion, REACCION_VISTA } from './marcha.js';
+import { ponerEnMarcha, censo, MARCHA, ACERCA, reaccion, REACCION_VISTA, ALTO_SUELTO, ALTO_CARRO, FACTOR_MOVIL, conModelo } from './marcha.js';
 import { buscarCorte, permite, iniciar, candidato, ventana as ventanaCorte } from './cortes.js';
 
 const fijo = semilla => () => (semilla = (semilla * 48271) % 2147483647) / 2147483647;
@@ -69,6 +69,33 @@ for (const [v, semilla] of [[TOPE, 11], [TOPE_TURBO, 12]]) {
 }
 console.log(`pares de tramos: todo bien (${pares.length - 1} pares a ${TOPE} y ${TOPE_TURBO} m/s)`);
 
+// eventos (versión 78): salen en la carrera, rotan por escenario, ninguno en la persecución y la ráfaga deja un carril
+{
+  const vistos = [];
+  for (let semilla = 1; semilla <= 20; semilla++) {
+    const azar = fijo(semilla), c = { nivel: 1, tramos: 0, ultimo: '', reservado: undefined, duros: 0, siguiente: CALMA, malta: MALTA_DESDE, evento: PRIMER_EVENTO };
+    let antes = -Infinity;
+    while (c.siguiente < FINAL + 1000) {
+      const inicio = c.siguiente;
+      c.nivel = Math.min(NIVELES.length, nivelDe(inicio));
+      const t = siguienteTramo(c, azar);
+      if (t.evento) {
+        assert.ok(EVENTOS_CARRERA[c.nivel].includes(t.evento) && inicio < FINAL - 200 && inicio - antes >= 700, `${t.evento} en ${inicio}`);
+        antes = inicio;
+        vistos.push(t.evento);
+        assert.ok(pasable(t.objetos.map(o => ({ ...o, d: o.d + 20 })), { velocidad: constante(TOPE_TURBO), dt: 1 / 20 }).paso, `${t.evento} cerrado`);
+        for (const d of new Set(t.objetos.filter(o => o.tipo === 'bajo').map(o => o.d)))
+          assert.equal(t.objetos.filter(o => o.tipo === 'bajo' && o.d === d).length, 2, 'la ráfaga siempre deja un carril');
+      }
+      c.tramos++;
+      c.siguiente += t.largo + huecoDe(c.nivel, 24);
+    }
+  }
+  const porCarrera = vistos.length / 20;
+  assert.ok(['lluvia', 'lluviaTecho', 'rafaga'].every(e => vistos.includes(e)) && porCarrera >= 6 && porCarrera <= 12, `${porCarrera} eventos por carrera`);
+  console.log(`eventos: todo bien (${porCarrera.toFixed(1)} por carrera hasta Bana)`);
+}
+
 // carreras enteras como en juego.js: velocidad real, tramos de siguienteTramo y, desde la persecución final,
 // lo que tira Bana (uno, par o diagonal). Cada tanda se ve venir: aparece 44 m antes de caer
 // además, los cortes de carril como en juego.js, contra un Homer que cambia de carril al azar. paso() devuelve
@@ -86,7 +113,7 @@ function cortador(semilla, nivelEn) {
 }
 function recorrido(semilla, turbo = 1, desde = 0, hasta = FINAL + 1500, proporcion = MARCHA) {
   const azar = fijo(semilla), objetos = [];
-  const c = { nivel: 1, tramos: 0, ultimo: '', reservado: undefined, duros: 0, siguiente: desde + CALMA, malta: MALTA_DESDE, proporcion };
+  const c = { nivel: 1, tramos: 0, ultimo: '', reservado: undefined, duros: 0, siguiente: desde + CALMA, malta: MALTA_DESDE, proporcion, evento: desde + PRIMER_EVENTO };
   while (c.siguiente < hasta + 100) {
     const visto = Math.max(0, c.siguiente - 95), v = velocidadReal(visto, turbo); // preparar() lo arma 95 m antes
     c.nivel = Math.min(NIVELES.length, nivelDe(visto));
@@ -102,10 +129,10 @@ function carrera(semilla, turbo = 1, desde = 0, hasta = FINAL + 1500, proporcion
   let tiro = 1.5, tandas = 0;
   const tiros = (rec, lista, meter) => {
     if (cortes?.paso(rec, lista, velocidadReal(rec, turbo))) return;
-    if (rec < FINAL || (tiro -= dt ?? 1 / 60) > 0) return;
+    if (rec < TIRA_DESDE || (tiro -= dt ?? 1 / 60) > 0) return;
     const t = tanda(rec + 44, (carril, d, margen) => libreEn(lista, carril, d, margen, rec), azar);
     for (const x of t) meter({ clase: 'obstaculo', tipo: 'bajo', largo: 0, ...x });
-    if (t.length) { tiro = esperaTiro(t.length, azar); tandas += t.length > 1; }
+    if (t.length) { tiro = esperaTiro(t.length, azar, rec < FINAL ? nivelDe(rec) : undefined); tandas += t.length > 1; }
   };
   const r = pasable(objetos, { velocidad: m => velocidadReal(m, turbo), desde, hasta, tiros, dt });
   return { ...r, tandas, censo: censo(objetos) };
@@ -136,7 +163,7 @@ assert.ok(!pasable(armar(pares, 4, 46, fijo(11)), { velocidad: constante(46) }).
 function carreraInfinita(semilla, km, huidas, turbo, proporcion = MARCHA, dt, cortes) {
   const azar = fijo(semilla), objetos = [], inicio = FINAL + 700, hasta = inicio + km * 1000;
   const velocidad = m => velocidadInfinito(m - inicio, huidas, turbo);
-  const c = { nivel: NIVELES.length, tramos: 1, ultimo: '', reservado: undefined, duros: 0, siguiente: inicio + 40, malta: inicio + 500, infinito: inicio, token: proximoToken(inicio, azar), proporcion };
+  const c = { nivel: NIVELES.length, tramos: 1, ultimo: '', reservado: undefined, duros: 0, siguiente: inicio + 40, malta: inicio + 500, infinito: inicio, token: proximoToken(inicio, azar), proporcion, evento: inicio + PRIMER_EVENTO };
   let brincos = 0;
   while (c.siguiente < hasta + 100) {
     const t = siguienteTramo(c, azar);
@@ -156,7 +183,7 @@ function carreraInfinita(semilla, km, huidas, turbo, proporcion = MARCHA, dt, co
   return { ...pasable(objetos, { velocidad, desde: inicio, hasta, tiros, dt }), brincos, censo: censo(objetos) };
 }
 for (const [s, huidas, turbo] of [[6, 0, 1], [7, 3, 1], [8, 0, 1.5]]) {
-  const r = carreraInfinita(s * 15485863, 6, huidas, turbo);
+  const r = carreraInfinita(s * 15485863, 6.5, huidas, turbo);
   assert.ok(r.paso, `infinito ${s}: cerrado en ${r.en} m`);
   assert.ok(r.brincos >= 2, 'con sus tokens');
 }
@@ -214,7 +241,7 @@ function forzados(v, despues, dt, semilla) {
   return probados;
 }
 let probados = 0;
-for (const [v, despues] of [[14, 14], [19, 19], [24, 24], [28, 28], [36, 36], [19, 28.5], [28, 36]])
+for (const [v, despues] of [[14, 14], [19, 19], [24, 24], [28, 28], [32, 32], [38, 38], [21, 31.5], [26, 38]])
   for (const fps of [60, 30, 20]) probados += forzados(v, despues, 1 / fps, 31 + v);
 assert.ok(probados > 300, `solo ${probados} cortes probados`);
 // el corte sí amenaza: quien no llega a reaccionar, choca
@@ -222,7 +249,7 @@ const solo = { ...iniciar(ob('bloque', 1, 60), 0), f: 1.5 };
 solo.rLuz = 60 - ventanaCorte(36, 1.5)[0] / 1.5;
 const frente = reaccion => pasable([solo], { velocidad: constante(36), desde: solo.rLuz, hasta: 70, inicio: 0, reaccion }).paso;
 assert.ok(frente(REACCION) && !frente(2));
-console.log(`cortes forzados: todo bien (${probados} casos de 14 a 36 m/s, a 60, 30 y 20 cuadros por segundo, también agarrando la Monster)`);
+console.log(`cortes forzados: todo bien (${probados} casos de 14 a 38 m/s, a 60, 30 y 20 cuadros por segundo, también agarrando la Monster)`);
 
 // 2) carreras enteras e infinito con los cortes puestos
 let hechos = 0;
@@ -246,7 +273,7 @@ console.log(`carreras con cortes: todo bien (${hechos} cortes)`);
 // Versión 38: mucho tráfico, hay que cambiarse de carril y saltar sin parar no sirve
 const vel = m => velocidadReal(m, 1);
 const segundos = m => { let s = 0; for (let x = 0; x < m; x++) s += 1 / vel(x); return s; };
-for (const v of [14, 19, 24, 28, 36]) for (const fps of [60, 30, 20]) {
+for (const v of [14, 19, 24, 32, 38]) for (const fps of [60, 30, 20]) {
   const solo = { ...ob('bloque', 0, 60), f: 1.7 }, correr = (o, mas) => pasable([o], { velocidad: constante(v), hasta: 90, dt: 1 / fps, ...mas });
   for (const y of ['arriba', 'abajo']) assert.ok(!correr(solo, { bot: s => (s.piso ? y : null) }).paso);
   assert.ok(!correr(solo, { sinCambiar: true }).paso, 'una buseta no se salta');
@@ -277,8 +304,8 @@ console.log(medido.map((t, i) => `${partes[i][0]}: ${t.marcha.toFixed(0)} en mar
 console.log(`primer minuto: como mucho ${sinVer.toFixed(1)} s entre un vehículo en marcha y el siguiente`);
 assert.ok(medido[0].marcha >= 20 && medido.slice(1).every((t, i, a) => t.marcha >= (i ? a[i - 1].marcha : 20)), 'cada vez más tráfico');
 assert.ok(sinVer <= 7.5, `primer minuto: ${sinVer.toFixed(1)} s sin ver uno`);
-assert.ok(medido[0].cambios >= 9 && medido[0].cambios <= 15, 'primer minuto: un cambio cada 4-7 s');
-assert.ok(medido.slice(1).every(t => t.cambios >= 12 && t.cambios <= 24), 'después, uno cada 2,5-5 s');
+assert.ok(medido[0].cambios >= 12 && medido[0].cambios <= 20, 'primer minuto: un cambio cada 3-5 s');
+assert.ok(medido.slice(1).every(t => t.cambios >= 16 && t.cambios <= 40), 'después, uno cada 1,5-3,7 s');
 const azarBot = fijo(99);
 const bots = { quieto: { bot: () => null }, 'que solo salta': { bot: s => (s.piso ? 'arriba' : null) },
   'que salta y se agacha': { bot: s => (s.piso && s.desliz <= 0 ? (azarBot() < 0.5 ? 'arriba' : 'abajo') : null) },
@@ -290,6 +317,22 @@ for (const [nombre, opciones] of Object.entries(bots)) {
   console.log(`bot ${nombre}: ${media.toFixed(1)} s de media tras la calma (9 de cada 10, menos de ${aguanta[36].toFixed(1)} s)`);
 }
 
+// caer encima de cualquier vehículo nunca mata: se apoya, corre por el techo y baja al acabarse (versión 53)
+{
+  const quieto = () => null; // sin ningún gesto: lo que pase lo decide solo la caída
+  const casos = [['carro', ALTO_CARRO, ob('carro', 0, 1, CARRO)], ...ALTO_SUELTO.map((alto, modelo) => [`suelto ${modelo}`, alto, conModelo(ob('bloque', 0, 1), modelo)]),
+    ['bus largo', TECHO, ob('largo', 0, 1, 14)], ['bus en marcha', TECHO, { ...ob('movil', 0, 1, 14), f: FACTOR_MOVIL }], ['cava', TECHO_CAVA, { ...ob('largo', 0, 1, 14), alto: TECHO_CAVA }]];
+  for (const [nombre, alto, o] of casos) for (const v of [16, TOPE_TURBO]) for (const fps of [60, 30, 20]) for (const f of [o.f, o.tipo === 'bloque' ? ACERCA.camioneta : o.tipo === 'carro' ? ACERCA.carro : o.f]) {
+    const objeto = { ...o, f }, opciones = { velocidad: constante(v), hasta: 60, dt: 1 / fps, bot: quieto };
+    assert.ok(pasable([objeto], { ...opciones, altura: alto + 0.5 }).paso, `cayendo sobre ${nombre} a ${v} m/s, ${fps} cuadros`);
+    assert.ok(!pasable([{ ...objeto, d: 30 }], opciones).paso, `${nombre} desde la calle sigue chocando`);
+  }
+}
+
+// el carro, ahora más largo, se sigue pudiendo saltar sin cambiarse, quieto o en marcha, a cualquier velocidad
+for (let v = 14; v <= TOPE_TURBO; v++) for (const fps of [60, 30, 20]) for (const f of [undefined, ACERCA.carro])
+  assert.ok(pasable([{ ...ob('carro', 0, 60, CARRO), f }], { velocidad: constante(v), hasta: 90, dt: 1 / fps, sinCambiar: true }).paso, `carro a ${v} m/s`);
+
 // lo que tira Bana: siempre cabe un camino y nunca encima de otro obstáculo de su carril
 for (let s = 1; s <= 3000; s++) {
   const azar = fijo(s), t = tanda(100, () => true, azar);
@@ -300,11 +343,11 @@ for (let s = 1; s <= 3000; s++) {
 }
 assert.ok(!libreEn([ob('alto', 1, 110)], 1, 100, 12) && libreEn([ob('alto', 1, 110)], 0, 100, 12) && libreEn([ob('alto', 1, 130)], 1, 100, 12));
 
-// el primer escenario no cambia: misma velocidad, mismo hueco y la noche del ciclo
+// el primer escenario: nunca por debajo de la curva original, su hueco y la noche del ciclo
 for (let m = 0; m < N; m += 7) {
-  const antes = Math.min(24, 14 + Math.min(5, m / 300));
-  assert.equal(velocidadDe(m), antes);
-  assert.equal(huecoDe(1, antes), Math.max(12, antes * 0.75));
+  const v = velocidadDe(m);
+  assert.ok(v >= 14 + Math.min(5, m / 300), `${m} m`);
+  assert.equal(huecoDe(1, v), Math.max(12, v * HUECO[0]));
   assert.equal(climaEn(m).noche, climaEn(m).rayos);
 }
 assert.equal(climaEn(NOCHE_FIJA + 200).noche, 1, 'URBE es de noche');

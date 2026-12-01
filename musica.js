@@ -1,74 +1,79 @@
 // Música y voces: suenan los archivos que nombra audio/audio.json. Sin grabación de una frase, la lee el navegador.
 import { motor, estaMudo, abrirAudio } from './sonido.js';
-import { volumenMusica, bordesBucle } from './logica.js';
+import { volumenMusica, bordesBucle, posicionBucle } from './logica.js';
 
 let pedido = null, puesto = null, ritmo = 1; // puesto: archivo que suena o se está cargando
-let ganancia, fuente;
-const canciones = {}; // las largas se reproducen sin descomprimirlas enteras: gastan poca memoria
+let sonando = null; // lo único que suena: { archivo, fuente, ganancia, ini, fin, desde, en, ritmo }
+const guardados = {}; // segundo por el que iba cada canción
 let archivos = {};
 const cargados = {};
+// Todo suena desde memoria en un bucle de Web Audio: un <audio> con loop dejaba hueco o no volvía a empezar en el celular.
+// Las canciones largas se abren a CALIDAD Hz (unos 60 MB la más larga, en vez de 80) y solo queda una abierta.
+// shortcut: al volver del menú a la carrera se abre otra vez (menos de un segundo); guardar dos si se nota
+const CALIDAD = 32000;
+const larga = n => n !== archivos.musica?.verity && Object.values(archivos.musica ?? {}).includes(n);
 
 const lista = fetch('audio/audio.json').then(r => (r.ok ? r.json() : {})).then(j => { archivos = j; arrancar(); }).catch(() => { /* sin archivos propios */ });
-// decodifica música y voces de antemano para que no lleguen tarde (después del primer toque)
+// decodifica Verity y las voces de antemano para que no lleguen tarde (después del primer toque)
 export async function precargarAudio() {
   await lista;
-  // solo los bucles cortos de música se descomprimen; las canciones largas se van leyendo al sonar
-  const cortas = Object.values(archivos.musica ?? {}).filter(n => archivos.bucles?.[n]);
-  if (motor()) [...cortas, ...Object.values(archivos.voces ?? {})].forEach(leer);
+  if (!motor()) return;
+  [archivos.musica?.verity, ...Object.values(archivos.voces ?? {})].forEach(n => n && leer(n));
+  // las de partida solo se descargan: quedan en la caché del navegador para abrirlas rápido
+  for (const t of ['partida1', 'partida2']) fetch(`audio/${archivos.musica?.[t]}`).then(r => r.arrayBuffer()).catch(() => {});
 }
 
 async function leer(nombre) {
-  cargados[nombre] ??= abrirAudio(`audio/${nombre}`).then(a => a.datos).catch(e => { console.warn(`falta audio/${nombre}: ${e?.message}`); return null; });
+  if (larga(nombre)) for (const n in cargados) if (n !== nombre && larga(n)) delete cargados[n];
+  // si falla (sin red), se vuelve a intentar la próxima vez que se pida
+  cargados[nombre] ??= abrirAudio(`audio/${nombre}`, undefined, larga(nombre) ? new OfflineAudioContext(2, 1, CALIDAD) : undefined)
+    .then(a => a.datos).catch(e => { delete cargados[nombre]; console.warn(`falta audio/${nombre}: ${e?.message}`); return null; });
   return cargados[nombre];
 }
 
+const posicion = (s, ahora) => posicionBucle(s.desde, ahora - s.en, s.ritmo, s.ini, s.fin);
+function parar(m) {
+  const s = sonando;
+  if (!s) return;
+  sonando = null;
+  guardados[s.archivo] = posicion(s, m.ctx.currentTime);
+  s.fuente.stop();
+  s.ganancia.disconnect();
+}
 async function arrancar() {
   const m = motor(), archivo = archivos.musica?.[pedido] ?? null;
   if (!m || archivo === puesto) return; // los temas que comparten archivo siguen sin reiniciarse
   puesto = archivo;
-  if (fuente?.mediaElement) fuente.mediaElement.pause(); // la canción queda donde iba
-  else fuente?.stop();
-  fuente = null;
-  ganancia?.disconnect();
-  ganancia = null;
+  parar(m);
   if (!archivo) return;
-  if (!archivos.bucles?.[archivo]) return seguir(m, archivo);
   const datos = await leer(archivo);
-  if (!datos || puesto !== archivo || fuente) return; // mientras cargaba cambió el tema
-  ganancia = m.ctx.createGain();
+  if (!datos || puesto !== archivo || sonando) return; // mientras cargaba cambió el tema
+  const [ini, hasta] = bordesBucle(datos.duration, archivos.bucles?.[archivo]), fin = hasta || datos.duration;
+  // la canción sigue donde iba; la de Verity siempre empieza por su entrada
+  const desde = archivo === archivos.musica.verity ? ini : guardados[archivo] ?? ini;
+  const ganancia = m.ctx.createGain();
   ganancia.gain.value = volumenMusica(bajada); // el tema puede cambiar mientras alguien habla
   ganancia.connect(m.salida);
-  fuente = m.ctx.createBufferSource();
-  fuente.buffer = datos;
-  fuente.loop = true;
-  [fuente.loopStart, fuente.loopEnd] = bordesBucle(datos.duration, archivos.bucles?.[archivo]);
+  const fuente = m.ctx.createBufferSource();
+  Object.assign(fuente, { buffer: datos, loop: true, loopStart: ini, loopEnd: fin });
   fuente.playbackRate.value = ritmo;
   fuente.connect(ganancia);
-  fuente.start(0, fuente.loopStart);
+  fuente.start(0, desde);
+  sonando = { archivo, fuente, ganancia, ini, fin, desde, en: m.ctx.currentTime, ritmo };
 }
-function seguir(m, archivo) {
-  const c = canciones[archivo] ??= (() => {
-    const audio = Object.assign(new Audio('audio/' + archivo), { loop: true });
-    return { audio, nodo: m.ctx.createMediaElementSource(audio) }; // solo se puede crear una vez por canción
-  })();
-  ganancia = m.ctx.createGain();
-  ganancia.gain.value = volumenMusica(bajada);
-  ganancia.connect(m.salida);
-  fuente = c.nodo;
-  fuente.disconnect();
-  fuente.connect(ganancia);
-  c.audio.playbackRate = ritmo;
-  // si el celular no deja sonar todavía, se reintenta con el siguiente toque
-  c.audio.play().catch(() => addEventListener('pointerup', () => { if (fuente === c.nodo) c.audio.play().catch(() => {}); }, { once: true }));
-}
+// lo que suena ahora (para probar)
+export const estadoMusica = () => sonando && { pedido, archivo: sonando.archivo, posicion: posicion(sonando, motor().ctx.currentTime), ini: sonando.ini, fin: sonando.fin, ritmo: sonando.ritmo, loop: sonando.fuente.loop, dura: sonando.fuente.buffer.duration };
 // tema: 'menu', 'partida1', 'partida2', 'verity' o null para silencio
 export function musica(tema, velocidad = 1) {
   // se pide en cada cuadro: si nada cambió no hay nada que hacer (arrancar() tampoco haría nada)
   if (tema === pedido && velocidad === ritmo && (archivos.musica?.[tema] ?? null) === puesto) return;
   pedido = tema;
+  if (sonando && velocidad !== ritmo) {
+    const ahora = motor().ctx.currentTime;
+    Object.assign(sonando, { desde: posicion(sonando, ahora), en: ahora, ritmo: velocidad });
+    sonando.fuente.playbackRate.value = velocidad;
+  }
   ritmo = velocidad;
-  if (fuente?.mediaElement) fuente.mediaElement.playbackRate = velocidad;
-  else if (fuente) fuente.playbackRate.value = velocidad;
   arrancar();
 }
 
@@ -79,7 +84,7 @@ function bajarMusica(si) {
   bajada = si;
   const m = motor();
   // baja rápido para que la voz se entienda y vuelve más despacio
-  if (m && ganancia) ganancia.gain.setTargetAtTime(volumenMusica(si), m.ctx.currentTime, si ? 0.08 : 0.25);
+  if (m && sonando) sonando.ganancia.gain.setTargetAtTime(volumenMusica(si), m.ctx.currentTime, si ? 0.08 : 0.25);
 }
 // dice la frase si no hay otra más importante sonando. Devuelve false si se descarta
 export function decir(texto, prioridad = 1) {

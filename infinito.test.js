@@ -1,7 +1,7 @@
 // Modo Infinito (versión 29): velocidad con tope, escenarios en bucle, el Token Pirata y su glitch
 import assert from 'node:assert/strict';
 import { VEL_MAX, velocidadInfinito, VUELTA, enVuelta, climaInfinito, AMANECE, proximoToken, TOKEN_CADA, HUIDAS, seEscapa, CERCA_TOKEN,
-  COMBINADOS, combinadosDe, glitch, GLITCH_CADA, GLITCH_DURA, FESTEJO } from './infinito.js';
+  COMBINADOS, combinadosDe, glitch, GLITCH_CADA, GLITCH_DURA, FESTEJO, INTRO_TOKEN, introToken } from './infinito.js';
 import { TOPE, TOPE_TURBO, NIVELES, METROS_POR_NIVEL as N, nivelDe, climaEn, NOCHE_FIJA } from './logica.js';
 import { siguienteTramo, CALMA, NOMBRES_TRAMOS, huecoDe, DIFICILES, DUROS_SEGUIDOS, TECHO } from './tramos.js';
 
@@ -99,4 +99,21 @@ for (let t = 0; t < 60; t += 1 / 60) {
 }
 assert.ok(Math.abs(rafaga / total - GLITCH_DURA / GLITCH_CADA) < 0.03, `ráfagas el ${Math.round(rafaga / total * 100)} % del tiempo`);
 assert.equal(glitch(0.5, false, g), g, 'sin objetos nuevos');
+
+// arranque con el Token Pirata: 2 a 3 s, empieza pegado a la cámara y sale disparado; suave con «reducir movimiento»
+assert.ok(INTRO_TOKEN >= 2 && INTRO_TOKEN <= 3);
+assert.equal(introToken(-0.1).activo, false);
+assert.equal(introToken(INTRO_TOKEN).activo, false);
+const cerca = introToken(INTRO_TOKEN * 0.2, false);
+const sale = introToken(INTRO_TOKEN * 0.45, false);
+const lejos = introToken(INTRO_TOKEN * 0.95, false);
+assert.ok(cerca.activo && cerca.z > 3.5 && cerca.escala > 1 && !cerca.destello);
+assert.ok(sale.activo && sale.destello && sale.estela && sale.sacude > 0 && sale.giroY > 0);
+assert.ok(lejos.activo && lejos.z < -45 && lejos.escala < 0.6);
+// con «reducir movimiento»: sin giro, sin sacudida ni estela, pero se aleja igual
+for (let i = 0; i < 20; i++) {
+  const c = introToken(INTRO_TOKEN * i / 20, true);
+  assert.ok(c.activo && c.giroY === 0 && c.giroZ === 0 && c.sacude === 0 && !c.estela && c.x === 0);
+}
+assert.ok(introToken(INTRO_TOKEN * 0.95, true).z < -45);
 console.log('infinito: todo bien');

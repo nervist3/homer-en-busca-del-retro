@@ -29,12 +29,12 @@ export function callar(si) { if (ctx) si ? ctx.suspend() : ctx.resume(); }
 
 const bajar = ruta => fetch(ruta).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`falta ${ruta}`))));
 // Safari de iPhone anterior a iOS 18.4 puede no abrir OGG: se usa el .mp3 del mismo nombre
-export async function abrirAudio(ruta, descarga = bajar(ruta)) {
+export async function abrirAudio(ruta, descarga = bajar(ruta), lector = ctx) {
   try {
-    return { formato: ruta.split('.').pop(), datos: await ctx.decodeAudioData(await descarga) };
+    return { formato: ruta.split('.').pop(), datos: await lector.decodeAudioData(await descarga) };
   } catch (e) {
     if (!ruta.endsWith('.ogg')) throw e;
-    return abrirAudio(ruta.replace(/ogg$/, 'mp3'));
+    return abrirAudio(ruta.replace(/ogg$/, 'mp3'), undefined, lector);
   }
 }
 // se descargan al abrir el juego y se decodifican con el primer toque, para que no lleguen tarde

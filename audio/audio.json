@@ -3,9 +3,14 @@
     "menu": "musica/cancion_menu.mp3",
     "partida1": "musica/cancion_partida1.mp3",
     "partida2": "musica/cancion_partida2.mp3",
-    "verity": "musica/verity.ogg"
+    "verity": "musica/verity_itsme.ogg"
   },
-  "bucles": { "musica/verity.ogg": 13.717188 },
+  "bucles": {
+    "musica/cancion_menu.mp3": [0, 109.6],
+    "musica/cancion_partida1.mp3": [0, 188.95],
+    "musica/cancion_partida2.mp3": [0.22, 225.92],
+    "musica/verity_itsme.ogg": 63.36
+  },
   "voces": {
     "¡No disparen, no disparen, soy estúpido!": "voces/bana_no_disparen.mp3",
     "¿Retro? No, no sé si es retro…": "voces/bana2_no_se.mp3",

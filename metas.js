@@ -6,16 +6,23 @@ export const MISIONES = [
   { id: 'deslizar', base: 15, texto: n => `Deslízate ${n} veces` },
   { id: 'poderes', base: 4, texto: n => `Agarra ${n} poderes` },
   { id: 'puntos', base: 20000, texto: n => `Haz ${n.toLocaleString('es')} puntos en una partida`, unaPartida: true },
+  // versión 79: solo en los grupos que empiezan después de actualizar (`viejas`, ver conjunto)
+  { id: 'pelos', base: 8, texto: n => `Esquiva ${n} veces por un pelo` },
+  { id: 'racha', base: 20, tope: 60, texto: n => `Recoge ${n} chapas seguidas`, unaPartida: true },
+  { id: 'lluvia', base: 25, texto: n => `Recoge ${n} chapas de las que caen del cielo` },
 ];
+const DE_ANTES = 6; // misiones que había hasta la versión 78
 export const PALABRAS = ['RETRO', 'HOMER', 'PIKS', 'GANDA', 'URBE'];
 export const MAXIMO = 10; // multiplicador tope
 export const TABLAS_DE_REGALO = 3;
 
 const grupos = {}; // se consulta en cada cuadro de la carrera: se arma una vez por grupo (nadie lo modifica)
-export function conjunto(n) {
-  return grupos[n] ??= [0, 1, 2].map(i => {
-    const m = MISIONES[(n * 3 + i) % MISIONES.length];
-    return { ...m, meta: Math.round(m.base * (1 + Math.floor(n / 2) * 0.5)) };
+// viejas: cuántos grupos salen de la lista de antes, para no cambiarle las misiones en curso a quien ya jugaba
+export function conjunto(n, viejas = 0) {
+  const total = n < viejas ? DE_ANTES : MISIONES.length;
+  return grupos[`${n} ${total}`] ??= [0, 1, 2].map(i => {
+    const m = MISIONES[(n * 3 + i) % total];
+    return { ...m, meta: Math.min(m.tope ?? Infinity, Math.round(m.base * (1 + Math.floor(n / 2) * 0.5))) };
   });
 }
 export const multiplicador = metas => Math.min(MAXIMO, 1 + metas.conjunto);
@@ -33,6 +40,21 @@ export const DISENOS = [
   { id: 'atardecer', nombre: 'Atardecer', precio: 800, fondo: '#f2761f', borde: '#8d2f86', tinta: '#3a1040' },
   { id: 'neon', nombre: 'Neón', precio: 1200, fondo: '#17102e', borde: '#ff3fb4', tinta: '#3dfcff' },
   { id: 'oro', nombre: 'De oro', precio: 2500, fondo: '#f4c230', borde: '#8a5a00', tinta: '#4a2f00' },
+  { id: 'lago', nombre: 'Lago', precio: 1000, fondo: '#0f7f9c', borde: '#0a3f5c', tinta: '#fff', franjas: ['#8ff0ff', '#fff'] },
+  { id: 'feria', nombre: 'Feria', precio: 1800, fondo: '#fff7dc', borde: '#140a30', tinta: '#d8226f', franjas: ['#ff3fb4', '#ffd21e', '#1fa7e0'] },
+  // versión 99: con relieve (piezas.js: tablaDiseno); solo cambian cómo se ve
+  { id: 'patacon', nombre: 'Patacón', precio: 1500, fondo: '#dca834', borde: '#8a5a12', tinta: '#3d2400' },
+  { id: 'neonUrbe', nombre: 'Neón URBE', precio: 2200, fondo: '#0b0f2a', borde: '#3dfcff', tinta: '#ff3fb4' },
+  { id: 'pirata', nombre: 'Pirata', precio: 3000, fondo: '#2b1a12', borde: '#d8a32a', tinta: '#f4efe2' },
+  { id: 'empanadaTurbo', nombre: 'Empanada turbo', precio: 3500, fondo: '#e9a83c', borde: '#c0392b', tinta: '#4a1500' },
+];
+// estela que deja Homer al correr (versión 84): solo luces. La primera no deja nada
+export const ESTELAS = [
+  { id: 'ninguna', nombre: 'Sin estela', precio: 0, colores: null },
+  { id: 'candela', nombre: 'Candela', precio: 600, colores: ['#ff2a00', '#ff9a00'] },
+  { id: 'lago', nombre: 'Agua del lago', precio: 900, colores: ['#00c8ff', '#8ff0ff'] },
+  { id: 'feria', nombre: 'Feria', precio: 1600, colores: ['#ff1fb4', '#ffd000', '#00d0ff', '#39ff14'] },
+  { id: 'oro', nombre: 'Chorro de oro', precio: 3500, colores: ['#ffc400', '#fff2a0'] },
 ];
 // apariencias de la empanada voladora (versión 31): tiñen el mismo modelo. tinte null = la de siempre; brillo = luz propia
 export const EMPANADAS = [
@@ -86,9 +108,11 @@ export function leerMetas(texto, hoy = fechaDe()) {
   let g;
   try { g = JSON.parse(texto); } catch { /* dato dañado: se empieza de cero */ }
   const letras = g?.reto?.fecha === hoy ? Math.min(palabraDe(hoy).length, entero(g.reto.letras)) : 0;
-  const disenos = compradas(DISENOS, g?.disenos), empanadas = compradas(EMPANADAS, g?.empanadas);
+  const disenos = compradas(DISENOS, g?.disenos), empanadas = compradas(EMPANADAS, g?.empanadas), estelas = compradas(ESTELAS, g?.estelas);
   return {
     conjunto: entero(g?.conjunto),
+    // progreso guardado sin este dato: viene de antes; su grupo en curso se queda como estaba
+    viejas: g?.conjunto === undefined ? 0 : entero(g.viejas, entero(g.conjunto) + 1),
     progreso: [0, 1, 2].map(i => entero(g?.progreso?.[i])),
     reto: { fecha: hoy, letras },
     tablas: entero(g?.tablas, TABLAS_DE_REGALO),
@@ -105,12 +129,14 @@ export function leerMetas(texto, hoy = fechaDe()) {
     empanadas,
     empanada: empanadas.includes(g?.empanada) ? g.empanada : EMPANADAS[0].id,
     records: leerRecords(g?.records),
+    estelas,
+    estela: estelas.includes(g?.estela) ? g.estela : ESTELAS[0].id,
   };
 }
 // Suma avance a las misiones. Devuelve los textos recién cumplidos y si se completó el grupo.
 export function avanzar(metas, id, cantidad) {
   const cumplidas = [];
-  const grupo = conjunto(metas.conjunto);
+  const grupo = conjunto(metas.conjunto, metas.viejas);
   grupo.forEach((m, i) => {
     if (m.id !== id || metas.progreso[i] >= m.meta) return;
     metas.progreso[i] = Math.min(m.meta, m.unaPartida ? Math.max(metas.progreso[i], Math.floor(cantidad)) : metas.progreso[i] + cantidad);
@@ -156,10 +182,13 @@ export function cobrarDiario(metas, hoy = fechaDe()) {
   return { racha, chapas: DIARIO[racha - 1], extra };
 }
 
+export const LOGRO_RACHA = 45, LOGRO_PELOS = 15; // chapas seguidas y esquives por un pelo en una partida
 export const LOGROS = [
   { id: 'partida', premio: 50, nombre: 'Primera carrera', detalle: 'Termina una partida' },
   { id: 'chapas', premio: 100, nombre: 'Chatarrero', detalle: 'Recoge 100 chapas en una partida' },
-  { id: 'combo', premio: 150, nombre: 'Por un pelito', detalle: 'Raspa 5 veces seguidas' },
+  { id: 'combo', premio: 150, nombre: 'Por un pelito', detalle: 'Esquiva por un pelo 5 veces seguidas' },
+  { id: 'racha', premio: 200, nombre: 'Mano pegajosa', detalle: `Recoge ${LOGRO_RACHA} chapas seguidas` },
+  { id: 'nervios', premio: 250, nombre: 'Nervios de acero', detalle: `Esquiva por un pelo ${LOGRO_PELOS} veces en una partida` },
   { id: 'salvado', premio: 100, nombre: '67', detalle: 'Que la tabla te salve de un choque' },
   { id: 'trampolin', premio: 100, nombre: 'Saltimbanqui', detalle: 'Rebota en un trampolín' },
   { id: 'piks', premio: 200, nombre: 'Piks a salvo', detalle: 'Llega al Paseo de La Chinita' },
@@ -169,7 +198,7 @@ export const LOGROS = [
   { id: 'token', premio: 6700, nombre: 'Token Pirata', detalle: 'Toca el Token Pirata en el Modo Infinito' },
 ];
 // compra la apariencia (si falta) y la pone en uso; devuelve el nuevo saldo, o null si no se puede.
-// clave: 'diseno' (tabla 67) o 'empanada'; lo comprado va en metas[clave + 's']
+// clave: 'diseno' (tabla 67), 'empanada' o 'estela'; lo comprado va en metas[clave + 's']
 function elegirDe(lista, clave, metas, chapas, id) {
   const cosa = lista.find(d => d.id === id), tengo = metas[`${clave}s`];
   if (!cosa) return null;
@@ -183,6 +212,7 @@ function elegirDe(lista, clave, metas, chapas, id) {
 }
 export const elegirDiseno = (metas, chapas, id) => elegirDe(DISENOS, 'diseno', metas, chapas, id);
 export const elegirEmpanada = (metas, chapas, id) => elegirDe(EMPANADAS, 'empanada', metas, chapas, id);
+export const elegirEstela = (metas, chapas, id) => elegirDe(ESTELAS, 'estela', metas, chapas, id);
 
 // suma avance al evento de la semana; true solo cuando se acaba de cumplir
 export function avanzarEvento(metas, id, cantidad) {
@@ -213,6 +243,16 @@ export function anotarInfinito(metas, { metros, puntos }) {
   const r = metas.infinito;
   r.metros = Math.max(r.metros, Math.floor(metros));
   r.puntos = Math.max(r.puntos, Math.floor(puntos));
+}
+
+// ¿ya terminó el modo historia (atrapó a Bana al menos una vez)? Vale también con guardados viejos
+export function infinitoAbierto(metas) {
+  if (!metas || typeof metas !== 'object') return false;
+  return (Array.isArray(metas.logros) && metas.logros.includes('bana'))
+    || (metas.infinito?.metros ?? 0) > 0
+    || (metas.infinito?.puntos ?? 0) > 0
+    || (metas.infinito?.tokens ?? 0) > 0
+    || (Array.isArray(metas.records) && metas.records.some(r => (r?.infinito ?? 0) > 0 || (r?.tokens ?? 0) > 0));
 }
 
 // marca el logro y lo devuelve; null si ya estaba

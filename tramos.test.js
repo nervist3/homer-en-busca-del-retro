@@ -65,18 +65,18 @@ for (let i = 0; i < 4000; i++) probar(Array.from({ length: 12 }, () => [1 + (i %
 for (const a of NOMBRES_TRAMOS) for (const b of NOMBRES_TRAMOS) for (let i = 0; i < 40; i++) probar([[1 + (i % 3), a], [3, b]]);
 assert.ok(NOMBRES_TRAMOS.length >= 18);
 assert.ok(disponibles(0).length >= 6 && disponibles(0).length < disponibles(2).length);
-assert.equal(disponibles(9).length, NOMBRES_TRAMOS.length);
+assert.equal(disponibles(9).length, NOMBRES_TRAMOS.length - 3); // los eventos nunca salen al azar
 // filas (versión 36): entre las dos filas nunca hay que cruzar dos carriles (a 36 m/s no da tiempo)
 for (let i = 0; i < 3000; i++) {
   const t = tramo(4, Math.random, undefined, 'filas'), pasan = d => [-1, 0, 1].filter(c => !t.objetos.some(o => o.d === d && o.carril === c && o.tipo === 'bloque'));
-  assert.ok(pasan(16).some(c => pasan(0).some(a => Math.abs(a - c) <= 1)), 'filas: dos carriles de golpe');
+  assert.ok(pasan(22).some(c => pasan(3).some(a => Math.abs(a - c) <= 1)), 'filas: dos carriles de golpe');
 }
 // oleadas: solo vehículos altos en marcha, cada fila tapa el carril que dejaba libre la anterior y siempre queda salida
 for (let s = 1; s <= 2000; s++) {
   const nivel = 1 + (s % 4), t = tramo(nivel, Math.random, undefined, 'oleada'), v = t.objetos.filter(o => o.clase === 'obstaculo');
-  assert.ok(v.every(o => o.tipo === 'bloque' && o.f === FACTOR_MOVIL && o.modelo >= 0 && o.modelo < 4));
+  assert.ok(v.every(o => o.tipo === 'bloque' && o.f === FACTOR_MOVIL && [0, 1, 2, 3, 5].includes(o.modelo)));
   const filas = [...new Set(v.map(o => o.d))].map(d => v.filter(o => o.d === d).map(o => o.carril));
-  assert.equal(filas.length, FILAS_OLEADA[nivel - 1]);
+  assert.equal(filas.length, FILAS_OLEADA[nivel - 1]); // sin pasar dificultad, la del nivel (nunca la salida suave)
   let libres = [-1, 0, 1];
   for (const tapados of filas) {
     assert.ok(tapados.length < 3);
@@ -88,7 +88,7 @@ for (let s = 1; s <= 2000; s++) {
 }
 console.log('tramos: todo bien');
 
-// salida tranquila: 6 a 8 segundos de chapas antes del primer tramo (se arranca a 14 m/s)
+// salida tranquila: 6 a 8 segundos de chapas antes del primer tramo (se arranca a 16 m/s)
 const salida = calentamiento();
 assert.ok(CALMA / velocidadDe(0) >= 6 && CALMA / velocidadDe(0) <= 8);
 assert.ok(salida.length >= 30 && salida.every(o => o.clase === 'chapa' && o.d > 0 && o.d < CALMA - 5 && [-1, 0, 1].includes(o.carril)));
@@ -149,7 +149,7 @@ for (let s = 1; s <= 2000; s++) {
 console.log('bus que cambia de carril: todo bien');
 
 // la Malta: rara y solo en sitios de riesgo
-import { MALTA_DESDE, MALTA_CADA, aLimpiar, RADIO_REVIVIR } from './tramos.js';
+import { MALTA_DESDE, MALTA_CADA, aLimpiar, RADIO_REVIVIR, RADIO_TABLA } from './tramos.js';
 import { METROS_POR_NIVEL, NIVELES } from './logica.js';
 assert.ok(NOMBRES_TRAMOS.every(n => tramo(3, fijo(5), undefined, n).objetos.every(o => o.clase !== 'malta')), 'sin turno no hay Malta');
 let total = 0, enZona = 0;
@@ -188,7 +188,41 @@ const cosa = (tipo, d, largo = 0, carril = 0, clase = 'obstaculo') => ({ clase, 
 const lejos = cosa('bajo', 100 + RADIO_REVIVIR + 1), atras = cosa('bajo', 100 - RADIO_REVIVIR - 1), borde = cosa('alto', 100 + RADIO_REVIVIR),
   encima = cosa('largo', 60, 20, 1), rampaCerca = cosa('rampa', 128, RAMPA, -1), suBus = cosa('largo', 128 + RAMPA, 20, -1),
   suMalta = cosa('malta', 150, 0, -1, 'malta'), maltaLejos = cosa('malta', 180, 0, 0, 'malta'), moneda = cosa(undefined, 105, 0, 0, 'chapa'),
-  contra = cosa('movil', 125, 8), poder = cosa('iman', 105, 0, 0, 'poder');
+  contra = cosa('movil', 135, 8), poder = cosa('iman', 105, 0, 0, 'poder');
 assert.deepEqual(new Set(aLimpiar([lejos, atras, borde, encima, rampaCerca, suBus, suMalta, maltaLejos, moneda, contra, poder], 100)),
   new Set([borde, encima, rampaCerca, suBus, suMalta]));
 console.log('espuma: todo bien');
+
+// la tabla 67 al romperse (versión 98): radio más corto, y se van las chapas de los techos que quita
+{
+  const cerca = cosa('bajo', 100 + RADIO_TABLA), fueraDeRadio = cosa('bajo', 100 + RADIO_TABLA + 1), camion = cosa('largo', 110, 20, 1),
+    enTechoSuyo = { ...cosa(undefined, 115, 0, 1, 'chapa'), piso: 2.2 }, deRampa = { ...cosa(undefined, 112, 0, 1, 'chapa'), rampa: true },
+    otroCarril = { ...cosa(undefined, 115, 0, 0, 'chapa'), piso: 2.2 }, delPiso = cosa(undefined, 115, 0, 1, 'chapa');
+  assert.deepEqual(new Set(aLimpiar([cerca, fueraDeRadio, camion, enTechoSuyo, deRampa, otroCarril, delPiso], 100, RADIO_TABLA)),
+    new Set([cerca, camion, enTechoSuyo, deRampa]));
+  console.log('explosión de la tabla: todo bien');
+}
+
+// gandolas con rampa y efecto túnel: flanquean el centro (-1 y 1) y salen con buena frecuencia
+import { GANDOLAS } from './tramos.js';
+assert.ok([...GANDOLAS].every(n => NOMBRES_TRAMOS.includes(n)));
+for (const nombre of ['pasillo', 'tunel', 'tunelDoble', 'tunelCava']) {
+  const t = tramo(2, fijo(13), undefined, nombre);
+  const carriles = new Set(t.objetos.filter(o => o.tipo === 'largo').map(o => o.carril));
+  assert.ok(carriles.has(-1) && carriles.has(1), `${nombre}: debe flanquear el centro`);
+}
+let totalTramos = 0, conRampa = 0, conTunel = 0;
+for (let s = 1; s <= 100; s++) {
+  const c = { nivel: 1 + (s % 4), tramos: 0, ultimo: '', reservado: undefined, duros: 0 }, azar = fijo(s * 5381);
+  for (let k = 0; k < 40; k++) {
+    const t = siguienteTramo(c, azar);
+    totalTramos++;
+    if (t.objetos.some(o => o.tipo === 'rampa')) conRampa++;
+    const largos = new Set(t.objetos.filter(o => o.tipo === 'largo').map(o => o.carril));
+    if (largos.has(-1) && largos.has(1)) conTunel++;
+    c.tramos++;
+  }
+}
+assert.ok(conRampa / totalTramos > 0.22, `muy pocas rampas: ${(100 * conRampa / totalTramos).toFixed(1)}%`);
+assert.ok(conTunel / totalTramos > 0.08, `muy pocos túneles: ${(100 * conTunel / totalTramos).toFixed(1)}%`);
+console.log(`gandolas y túneles: todo bien (${(100 * conRampa / totalTramos).toFixed(1)}% con rampa, ${(100 * conTunel / totalTramos).toFixed(1)}% túnel)`);

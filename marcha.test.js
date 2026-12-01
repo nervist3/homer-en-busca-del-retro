@@ -1,8 +1,9 @@
 // Tráfico en marcha (fase 4): ritmo por tipo, tiempo para verlos venir y que nunca atraviesen nada
 import assert from 'node:assert/strict';
-import { MARCHA, ACERCA, FACTOR_MOVIL, SUELTOS, NIEBLA, VISIBLE, REACCION_VISTA, reaccion, factorDe, choque, estorba, ponerEnMarcha, censo } from './marcha.js';
-import { siguienteTramo, huecoDe, CALMA, NOMBRES_TRAMOS, tramo } from './tramos.js';
-import { tanda, libreEn } from './bana.js';
+import { MARCHA, ACERCA, FACTOR_MOVIL, SUELTOS, NIEBLA, VISIBLE, REACCION_VISTA, reaccion, factorDe, choque, estorba, ponerEnMarcha, censo, LARGO_SUELTO, largoDe, ALTO_SUELTO, EN_MARCHA, REPARTO, MOTO } from './marcha.js';
+import { readFileSync } from 'node:fs';
+import { siguienteTramo, huecoDe, CALMA, NOMBRES_TRAMOS, tramo, CARRO } from './tramos.js';
+import { tanda, libreEn, esperaTiro, TIRA_DESDE } from './bana.js';
 import { NIVELES, METROS_POR_NIVEL as N, TOPE_TURBO, velocidadReal, nivelDe } from './logica.js';
 import { VEL_MAX } from './infinito.js';
 
@@ -11,10 +12,32 @@ const ob = (tipo, carril, d, extra = {}) => ({ clase: 'obstaculo', tipo, carril,
 
 // cada tipo a su ritmo, todos más rápido que la calle; y a la velocidad más alta del juego se ven venir con tiempo
 assert.ok(MARCHA > 0 && MARCHA <= 0.7);
-assert.ok(new Set(Object.values(ACERCA)).size === 4 && Object.values(ACERCA).every(f => f > 1));
+assert.ok(new Set(Object.values(ACERCA)).size === 5 && Object.values(ACERCA).every(f => f > 1));
 for (const f of [...Object.values(ACERCA), FACTOR_MOVIL]) assert.ok(reaccion(f, VEL_MAX) >= REACCION_VISTA, `a ${VEL_MAX} m/s con factor ${f}: ${reaccion(f, VEL_MAX)} s`);
 assert.ok(VISIBLE < NIEBLA && 95 * Math.min(...Object.values(ACERCA)) > NIEBLA, 'juego.js los crea a 95 m: en marcha nacen tras la niebla');
 assert.equal(SUELTOS[4], null, 'el carrito no anda');
+// versión 66: la moto anda; el de cepillados y el puesto de empanadas, no. Sus choques miden lo que sus modelos
+assert.deepEqual(EN_MARCHA, SUELTOS.flatMap((s, i) => (s ? [i] : [])));
+assert.ok(SUELTOS[MOTO] === 'moto' && SUELTOS[6] === null && SUELTOS[7] === null);
+assert.ok([SUELTOS, ALTO_SUELTO, LARGO_SUELTO].every(l => l.length === 8) && SUELTOS.every((_, i) => REPARTO.includes(i)));
+for (const [i, nombre] of [[MOTO, 'moto'], [6, 'cepillados'], [7, 'empanadas']]) {
+  const b = readFileSync(new URL(`./modelos/props/${nombre}.glb`, import.meta.url));
+  const { accessors, meshes } = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+  const { min, max } = accessors[meshes[0].primitives[0].attributes.POSITION];
+  const escala = i === MOTO ? 2 / 1.7 : 1; // la moto, agrandada por igual en sus tres medidas
+  assert.ok(Math.abs((max[1] - min[1]) * escala - ALTO_SUELTO[i]) < 0.02 && Math.abs((max[2] - min[2]) * escala - LARGO_SUELTO[i]) < 0.02, nombre);
+}
+// versión 51: todo suelto sale con modelo, y su choque llega hasta la cola de ese modelo
+assert.ok(LARGO_SUELTO.slice(0, 4).every(l => l >= 3.2 && l <= 3.6) && CARRO >= 3.6);
+for (const n of NOMBRES_TRAMOS) for (let s = 1; s <= 40; s++) {
+  const t = tramo(4, fijo(s * 7919), undefined, n);
+  ponerEnMarcha(t, {}, fijo(s), MARCHA);
+  for (const o of t.objetos.filter(o => o.tipo === 'bloque')) {
+    assert.ok(Math.abs(o.largo - Math.max(0, LARGO_SUELTO[o.modelo] - 1.5)) < 1e-9, `${n}: modelo ${o.modelo} con largo ${o.largo}`);
+    assert.ok(Math.abs(largoDe(o) - Math.max(2.6, LARGO_SUELTO[o.modelo])) < 1e-9);
+    if (o.desde !== undefined) assert.equal(o.modelo, 2);
+  }
+}
 
 // choque: solo a distinto ritmo, en el mismo carril y mientras se ven
 const bus = ob('bloque', 0, 40, { f: 1.5 });
@@ -60,10 +83,10 @@ export function trafico(semilla, proporcion, hasta = N * NIVELES.length + 3000) 
       c.tramos++;
       c.siguiente += t.largo + huecoDe(c.nivel, v);
     }
-    if (rec >= final && (tiro -= 0.5 / v) <= 0) {
+    if (rec >= TIRA_DESDE && (tiro -= 0.5 / v) <= 0) {
       const t = tanda(rec + 44, (carril, d, margen) => libreEn(objetos, carril, d, margen, rec), azar);
       for (const x of t) objetos.push({ clase: 'obstaculo', tipo: 'bajo', largo: 0, ...x, nace: rec });
-      if (t.length) tiro = 1.5;
+      if (t.length) tiro = esperaTiro(t.length, azar, rec < final ? c.nivel : undefined);
     }
   }
   const moviles = objetos.filter(o => factorDe(o) !== 1);

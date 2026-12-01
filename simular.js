@@ -2,9 +2,9 @@
 // Solo lo usan las pruebas. Sigue el mismo orden que paso() en juego.js: mover hacia el carril, apoyarse en
 // rampas y techos, saltar y caer, deslizarse y por último lo que se cruza en el piso. Sin poderes ni tabla 67:
 // un tropiezo de costado cuenta como perder, y el trampolín se esquiva o se salta (no se usa)
-import { choca, cruza, ANCHO, SEGUIR, GRAVEDAD, IMPULSO, BAJADA, DESLIZ, restoDesliz } from './logica.js';
+import { choca, cruza, ANCHO, SEGUIR, IMPULSO, BAJADA, DESLIZ, restoDesliz, volar, seApoya } from './logica.js';
 import { contacto } from './tramos.js';
-import { factorDe } from './marcha.js';
+import { factorDe, techoSuelto } from './marcha.js';
 import { maniobraCorte } from './cortes.js';
 
 export const REACCION = 0.25; // segundos mínimos entre dos gestos (cambiar de carril, saltar, deslizarse)
@@ -29,14 +29,17 @@ function avanzar(s, gesto, cerca, espera, sinBajada, dt) {
     if (r.apoyo === undefined) return null; // de frente o de costado
     suelo = Math.max(suelo, r.apoyo);
   }
+  for (const o of cerca) { // encima de un vehículo suelto o un carro se corre
+    const techo = o.solido ? 0 : techoSuelto(o);
+    if (techo && cruza(o.antes, o.z, o.largo) && Math.abs((o.x ?? o.carril * ANCHO) - x) <= 1.1 && seApoya(techo, Math.max(y, suelo))) suelo = Math.max(suelo, techo);
+  }
   if (salta && piso) { vy = IMPULSO; piso = false; desliz = 0; }
-  vy -= GRAVEDAD * dt;
-  y += vy * dt;
+  [y, vy] = volar(y, vy, dt);
   if (y <= suelo) { y = suelo; vy = 0; piso = true; } else if (y > suelo + 0.05) piso = false;
   desliz = restoDesliz(desliz, piso, dt);
   for (const o of cerca) {
     if (o.solido || !cruza(o.antes, o.z, o.largo) || Math.abs((o.x ?? o.carril * ANCHO) - x) > 1.1) continue;
-    if (o.clase === 'trampolin' ? y < 0.7 : choca(o.tipo, y, desliz > 0)) return null;
+    if (o.clase === 'trampolin' ? y < 0.7 : choca(o.tipo, y, desliz > 0, techoSuelto(o))) return null;
   }
   return { c, x, y, vy, piso, desliz, espera: gesto ? espera : Math.max(0, s.espera - 1) };
 }
@@ -52,15 +55,16 @@ const clave = (s, dt) => (((((s.c + 1) * 64 + Math.round(s.x * 10) + 30) * 128 +
 // bot(estado): el único gesto que se le permite en cada cuadro (así se mide cuánto aguanta quien solo salta);
 // sinCambiar: puede saltar y deslizarse con toda la puntería que quiera, pero nunca cambia de carril;
 // contar: además devuelve en `cambios` los mínimos cambios de carril con que se puede pasar (los obligados).
+// altura: Homer arranca en el aire a esa altura, cayendo.
 // Devuelve { paso: true, t } o { paso: false, en: metros donde ya no quedaba camino, t: segundos aguantados }
-export function pasable(objetos, { velocidad, desde = 0, hasta, reaccion = REACCION, sinBajada = false, tiros, primero, inicio, dt = DT, bot, sinCambiar = false, contar = false } = {}) {
+export function pasable(objetos, { velocidad, desde = 0, hasta, reaccion = REACCION, sinBajada = false, tiros, primero, inicio, dt = DT, bot, sinCambiar = false, contar = false, altura = 0 } = {}) {
   // copias propias, ordenadas por d: cada cuadro solo se miran las que están cerca
   const lista = objetos.filter(o => o.clase === 'obstaculo' || o.clase === 'trampolin')
     .map(o => ({ ...o, solido: SOLIDOS.includes(o.tipo), f: factorDe(o) })).sort((a, b) => a.d - b.d);
   const meter = o => { const n = { ...o, solido: false, f: 1 }, i = lista.findIndex(x => x.d > n.d); lista.splice(i < 0 ? lista.length : i, 0, n); };
   hasta ??= Math.max(...lista.map(o => o.d + (o.largo || 0))) + 4;
   const espera = Math.round(reaccion / dt) - 1;
-  const c0 = inicio ?? 0, arranque = { c: c0, x: c0 * ANCHO, y: 0, vy: 0, piso: true, desliz: 0, espera: inicio === undefined ? 0 : espera, n: 0 };
+  const c0 = inicio ?? 0, arranque = { c: c0, x: c0 * ANCHO, y: altura, vy: 0, piso: !altura, desliz: 0, espera: inicio === undefined ? 0 : espera, n: 0 };
   let estados = new Map([[0, arranque]]), rec = desde, ini = 0, t = 0;
   const cerca = [];
   for (let cuadro = 0; rec < hasta; cuadro++) {

@@ -1,7 +1,9 @@
-// Nubes y chispas, destellos de chapa, estallidos de poder, aura de Verity y líneas de viento
+// Nubes y chispas, destellos de chapa, estallidos de poder, aura de Verity, líneas de viento y lo que pasa por el cielo
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pintar as pintada } from './piezas.js'; // aquí dentro ya hay otra «pintar»
 import { viento } from './logica.js';
-import { lienzo } from './graficos.js';
+import { lienzo, curvaLado, CURVA, luzNoche } from './graficos.js';
 import { PASO, NUEVA, nacer, mover, chispaDe, ondaDe, DURA_ONDA } from './particulas.js';
 import { ESCUDO, escudoVisible } from './estela.js';
 
@@ -23,9 +25,10 @@ function crearNube(escena, mapa, cuantas, { depthTest = true, orden = 0 } = {}) 
   g.instanceCount = cuantas;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     ...MEZCLA, depthTest,
-    uniforms: { mapa: { value: mapa } },
+    uniforms: { mapa: { value: mapa }, curvaLado },
     // project_vertex lleva el parche de graficos.js: el centro se curva con el mundo
     vertexShader: /* glsl */`
+#include <common>
 attribute vec4 sitio, tinte, eje;
 varying vec2 vUv;
 varying vec4 vTinte;
@@ -81,8 +84,9 @@ void main() {
 function burbuja(color) {
   return new THREE.ShaderMaterial({
     ...MEZCLA,
-    uniforms: { color: { value: new THREE.Color(color) } },
+    uniforms: { color: { value: new THREE.Color(color) }, curvaLado },
     vertexShader: /* glsl */`
+#include <common>
 varying vec3 vCara, vVista;
 void main() {
   #include <begin_vertex>
@@ -117,19 +121,28 @@ export function crearEfectos(escena) {
     p.r = color.r; p.g = color.g; p.b = color.b;
   }
   // luz: brillo o chispa; sin ella es materia (polvo, migas, vapor). estira: largo según la velocidad
-  function soltar(hex, x, y, z, { n = 1, fuerza = 1, tam = 0.12, vida = 0.5, crece = 0, haciaAtras = 0, sube = 0, luz = false, estira = 0 } = {}) {
+  function soltar(hex, x, y, z, { n = 1, fuerza = 1, tam = 0.12, vida = 0.5, crece = 0, haciaAtras = 0, haciaLado = 0, sube = 0, luz = false, estira = 0, nube = sueltas } = {}) {
     for (let i = 0; i < n; i++) {
       Object.assign(p, NUEVA);
       pintar(hex);
       p.x = x; p.y = y; p.z = z;
-      p.vx = (Math.random() - 0.5) * fuerza * 3;
+      p.vx = (Math.random() - 0.5) * fuerza * 3 + haciaLado;
       p.vy = (Math.random() - 0.3) * fuerza * 3 + sube;
       p.vz = (Math.random() - 0.5) * fuerza * 3 + haciaAtras;
       p.tam = tam * 1.7; // el borde difuminado se ve más chico que su tamaño
       p.vida = vida; p.crece = crece; p.estira = estira;
       p.cubre = luz ? LUZ : 1;
       p.alfa = luz ? 1 : 0.85;
-      sueltas.poner(p);
+      nube.poner(p);
+    }
+  }
+  // la estela comprada (versión 84): reserva propia, no le quita polvo a la carrera. lado: solo en la vista de la tienda
+  const rastros = crearNube(escena, mancha, 48);
+  let porSalir = 0, turnoColor = 0;
+  function estela(colores, homer, dt, lado = false) {
+    for (porSalir += dt * 40; porSalir >= 1; porSalir--) {
+      soltar(colores[turnoColor++ % colores.length], homer.position.x + (Math.random() - 0.5) * 0.4, homer.position.y + 0.35 + Math.random() * 0.7, homer.position.z + (lado ? 0 : 0.35),
+        { fuerza: 0.12, tam: 0.09, vida: lado ? 0.8 : 0.45, haciaAtras: lado ? 0 : 5, haciaLado: lado ? 2.6 : 0, estira: 0.06, nube: rastros });
     }
   }
 
@@ -159,8 +172,9 @@ export function crearEfectos(escena) {
   // anillo con el borde difuminado: la forma de la geometría solo ahorra pintar el centro
   const onda = new THREE.Mesh(new THREE.RingGeometry(0.68, 1, 48), new THREE.ShaderMaterial({
     ...MEZCLA, depthTest: false,
-    uniforms: { alfa: { value: 0 } },
+    uniforms: { alfa: { value: 0 }, curvaLado },
     vertexShader: /* glsl */`
+#include <common>
 varying float vRadio;
 void main() {
   vRadio = length(position.xy);
@@ -209,18 +223,50 @@ void main() {
     moverEstallido(homer, 0); // ya colocado: la micro pausa dibuja este cuadro
   }
 
+  // explosión de la tabla 67: chispas y una onda que corre por el piso hasta donde limpia
+  const suelo = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 64, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  suelo.visible = false;
+  suelo.frustumCulled = false;
+  escena.add(suelo);
+  const DURA_SUELO = 0.55;
+  let desde = 0, alcance = 0, quieta = false;
+  function moverSuelo(dt) {
+    if (!suelo.visible) return;
+    const t = (desde += dt) / DURA_SUELO;
+    // «reducir movimiento»: aparece ya abierta y solo se apaga
+    suelo.scale.setScalar(quieta ? alcance * 0.3 : 1 + (alcance - 1) * (1 - (1 - Math.min(1, t)) ** 3));
+    suelo.material.opacity = Math.max(0, 1 - t);
+    suelo.visible = t < 1;
+  }
+  function explosion(color, x, y, z, radio, { calma = false, ahorro = false } = {}) {
+    suelo.material.color.set(color);
+    suelo.position.set(x, y + 0.08, z);
+    desde = 0; alcance = radio; quieta = calma; suelo.visible = true;
+    moverSuelo(0);
+    if (calma) return;
+    soltar(color, x, y + 0.5, z, { n: ahorro ? 12 : 30, fuerza: 4, tam: 0.22, vida: 0.8, sube: 2, luz: true, estira: 0.06 });
+    soltar(0xffffff, x, y + 0.4, z, { n: ahorro ? 4 : 10, fuerza: 2.5, tam: 0.3, vida: 0.45, crece: 1.5, luz: true });
+  }
+
   const pieza = new THREE.Matrix4();
   // líneas de viento por los costados, en una sola pieza
-  const RAYAS = 18;
+  const RAYAS = 34, DE_LADO = 18; // las primeras van a los costados y el resto por arriba
   const rayaLuz = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
   const lineas = new THREE.InstancedMesh(new THREE.BoxGeometry(0.04, 0.04, 2.4), rayaLuz, RAYAS);
-  const sitios = Array.from({ length: RAYAS }, (_, i) => new THREE.Vector3((i % 2 ? 1 : -1) * (3.1 + Math.random() * 2.2), 0.4 + Math.random() * 3.6, -Math.random() * 30));
-  function moverLineas(avance) {
+  const sitios = Array.from({ length: RAYAS }, (_, i) => {
+    const arriba = i >= DE_LADO;
+    return new THREE.Vector3((i % 2 ? 1 : -1) * (arriba ? 1.6 + Math.random() * 5 : 3.1 + Math.random() * 2.2),
+      arriba ? 5.6 + Math.random() * 3.4 : 0.4 + Math.random() * 3.6, -Math.random() * 30);
+  });
+  // estiron: cuanto más rápido, más largas
+  function moverLineas(avance, estiron = 1) {
     for (let i = 0; i < RAYAS; i++) {
       const s = sitios[i];
       s.z += avance;
       if (s.z > 3) s.z -= 32;
-      lineas.setMatrixAt(i, pieza.makeTranslation(s.x, s.y, s.z));
+      const grueso = i < DE_LADO ? 1 : 1.7; // contra el cielo hacen falta más gordas
+      lineas.setMatrixAt(i, pieza.makeScale(grueso, grueso, estiron).setPosition(s));
     }
     lineas.instanceMatrix.needsUpdate = true;
   }
@@ -229,31 +275,123 @@ void main() {
   lineas.visible = false;
   escena.add(lineas);
 
+  // nubes en dos capas, todas en una pieza y sin vida que gastar: las altas van despacio y las bajas pasan
+  // rápido por encima y a los lados. Con esa diferencia se nota que se avanza
+  const CAPAS = [
+    // [cuántas, paso (parte de lo corrido), más cerca, fondo, x, alto, tamaño, opacidad]
+    [6, 0.3, -18, 57, 6.5, 5.4, 1.5, 0.95],
+    [5, 0.85, -7, 68, 4.5, 8.6, 1.05, 0.75],
+  ];
+  const algodon = crearNube(escena, mancha, 33, { orden: -2 });
+  const cumulos = CAPAS.flatMap(([n, paso, cerca, fondo, x, alto, tam, alfa]) => Array.from({ length: n }, (_, i) => (
+    { x: (i % 2 ? 1 : -1) * (x + (i * 5) % (alto > 7 ? 5 : 8)), alto: alto + (i * 7) % 4 * (alto > 7 ? 0.7 : 1), z: cerca - (i + 0.5) * fondo / n, paso, cerca, fondo, tam, alfa })));
+  const blanco = new THREE.Color(0xffffff), azulNoche = new THREE.Color(0x4a5888);
+  // lo lejano cae con la curva del mundo; a nubes y aves se les devuelve la caída para que sigan en el cielo
+  const sinCaer = (y, z) => y + CURVA * Math.max(0, -z - 1) ** 2;
+  function nubes(avance, noche) {
+    color.copy(blanco).lerp(azulNoche, noche);
+    for (const n of cumulos) {
+      n.z += avance * n.paso;
+      if (n.z > n.cerca) n.z -= n.fondo;
+      const hondo = n.cerca - n.z, alfa = n.alfa * Math.min(1, hondo / 8, (n.fondo - hondo) / 12);
+      for (const [dx, dy, k, largo] of [[0, 0, 1, 2.2], [0.7, 0.75, 0.83, 0.6], [-1.2, 0.25, 0.65, 0.5]]) {
+        Object.assign(p, NUEVA);
+        p.r = color.r; p.g = color.g; p.b = color.b;
+        p.x = n.x + dx * n.tam / 1.5; p.y = sinCaer(n.alto + dy * n.tam / 1.5, n.z);
+        p.z = n.z; p.tam = n.tam * k; p.ex = largo * n.tam / 1.5; p.alfa = alfa;
+        algodon.poner(p);
+      }
+    }
+  }
+
+  // sartas de banderines en postes altos que pasan por encima de la pista: una sola pieza repetida.
+  // Más altas que el túnel (dentro quedan tapadas) y que cualquier salto
+  const SARTAS = 5, CADA = 22, ALTO_SARTA = 9.4;
+  const caja = (c, w, h, d, x, y) => pintada(new THREE.BoxGeometry(w, h, d), c, x, y, 0);
+  const sartas = new THREE.InstancedMesh(mergeGeometries([
+    ...[-6.1, 6.1].map(x => caja(0x4a505a, 0.13, ALTO_SARTA + 4.6, 0.13, x, (ALTO_SARTA - 4.6) / 2)),
+    caja(0x33363d, 12.2, 0.035, 0.035, 0, ALTO_SARTA),
+    ...Array.from({ length: 17 }, (_, i) => pintada(new THREE.CircleGeometry(0.34, 3), [0xffd21e, 0xe0392f, 0xf7f3e8, 0x1fa7e0][i % 4], -5.6 + i * 0.7, ALTO_SARTA - 0.18, 0, [0, 0, -Math.PI / 2])),
+  ]), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), SARTAS);
+  // aves que vienen de frente, aleteando, por encima y a los lados
+  const AVES = 7;
+  const alas = new THREE.BufferGeometry();
+  alas.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.12, 0, 0, -0.12, -0.6, 0.3, 0.1, 0, 0, -0.12, 0, 0, 0.12, 0.6, 0.3, 0.1], 3));
+  const aves = new THREE.InstancedMesh(alas, new THREE.MeshBasicMaterial({ color: 0x26303d, side: THREE.DoubleSide }), AVES);
+  const vuelos = Array.from({ length: AVES }, (_, i) => new THREE.Vector3((i % 2 ? 1 : -1) * (3.5 + (i * 3) % 6), 7.6 + (i * 5) % 4, -6 - i * 11));
+  for (const m of [sartas, aves]) { m.frustumCulled = false; m.visible = false; escena.add(m); }
+  let corrido = 0, aleteo = 0;
+  // banderines: false en el Puente, donde tapaban el nombre del peaje.
+  // avance: metros de este cuadro. ahorro: solo los banderines. calma («reducir movimiento»): nubes quietas y sin aves
+  function aire(avance, dt, noche, { corriendo, ahorro, calma, banderines = true }) {
+    sartas.visible = corriendo && banderines;
+    algodon.m.visible = false;
+    aves.visible = corriendo && !ahorro && !calma;
+    if (!corriendo) return;
+    corrido = (corrido + avance) % CADA;
+    for (let i = 0; i < SARTAS; i++) sartas.setMatrixAt(i, pieza.makeTranslation(0, 0, corrido - i * CADA + 4));
+    sartas.instanceMatrix.needsUpdate = true;
+    if (!ahorro) nubes(calma ? 0 : avance, noche);
+    if (!aves.visible) return;
+    aleteo += dt;
+    for (let i = 0; i < AVES; i++) {
+      const v = vuelos[i];
+      v.z += avance + dt * 5;
+      if (v.z > 2) v.z -= 77;
+      aves.setMatrixAt(i, pieza.makeScale(1, Math.sin(aleteo * 11 + i * 1.7), 1).setPosition(v.x, sinCaer(v.y, v.z), v.z));
+    }
+    aves.instanceMatrix.needsUpdate = true;
+  }
+
+  // fuegos artificiales: una flor de luz lejos y arriba, que se abre, frena y cae. Reserva propia: no le quita polvo a la carrera
+  const fuegos = crearNube(escena, mancha, 72, { orden: 1 });
+  const FLOR = 24;
+  function fuego(hex, x, y, z) {
+    for (let i = 0; i < FLOR; i++) {
+      Object.assign(p, NUEVA);
+      pintar(i % 6 ? hex : 0xffffff);
+      const a = i / FLOR * Math.PI * 2, v = (i % 2 ? 9 : 6) + Math.random() * 1.5;
+      p.x = x; p.y = sinCaer(y, z); p.z = z;
+      p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v;
+      p.tam = 0.8; p.vida = 1.1 + Math.random() * 0.3; p.crece = -0.5;
+      p.gravedad = 2.5; p.freno = 2.2; p.estira = 0.07; p.cubre = LUZ;
+      fuegos.poner(p);
+    }
+  }
+
   let reloj = 0, cayendo = 0;
   const COLA_CAIDA = 0.25; // una bajada de golpe dura un suspiro: las líneas se quedan un momento
   return {
     estallido,
+    explosion,
+    estela,
+    aire,
+    fuego,
     // al cargar se muestran un momento para que suban a la GPU antes de la carrera
-    ensayo(si) { for (const m of [sueltas.m, destellos.m, chispas.m, onda, lineas, aura]) m.visible = si; },
+    ensayo(si) { for (const m of [rastros.m, sueltas.m, destellos.m, chispas.m, algodon.m, fuegos.m, onda, suelo, lineas, aura, sartas, aves]) m.visible = si; },
     soltar,
     estrella,
     caida() { cayendo = COLA_CAIDA; },
-    limpiar() { cayendo = 0; for (const n of [sueltas, destellos, chispas]) n.limpiar(); onda.visible = aura.visible = lineas.visible = false; },
+    limpiar() { cayendo = 0; for (const n of [sueltas, destellos, chispas, fuegos, rastros]) n.limpiar(); onda.visible = suelo.visible = aura.visible = lineas.visible = false; },
     // poder: segundos que quedan de cada uno. sinLineas: modo ahorro o «reducir movimiento»
     actualizar(dt, homer, poder = {}, velocidad = 0, sinLineas = false, calma = false) {
       reloj += dt;
       moverEstallido(homer, dt);
+      moverSuelo(dt);
       sueltas.mover(dt);
+      rastros.mover(dt);
       destellos.mover(dt);
+      fuegos.mover(dt);
       aura.visible = escudoVisible(poder.verity ?? 0, reloj, calma);
       aura.position.set(homer.position.x, homer.position.y + 0.95, homer.position.z);
       aura.scale.setScalar(calma ? 1 : 1 + Math.sin(reloj * 8) * 0.06);
       cayendo = Math.max(0, cayendo - dt);
       const monster = poder.monster > 0;
       rayaLuz.color.set(monster ? 0xb6ff8a : 0xffffff);
-      rayaLuz.opacity = monster ? 0.75 : Math.max(0.4 * viento(velocidad), 0.6 * cayendo / COLA_CAIDA);
+      // de noche las líneas de siempre parecían rayones sobre el cielo: van más tenues
+      rayaLuz.opacity = monster ? 0.75 : Math.max(0.4 * viento(velocidad), 0.6 * cayendo / COLA_CAIDA) * (1 - 0.6 * luzNoche.value);
       lineas.visible = !sinLineas && rayaLuz.opacity > 0.02;
-      if (lineas.visible) moverLineas(dt * (25 + 1.5 * velocidad));
+      if (lineas.visible) moverLineas(dt * (25 + 1.5 * velocidad), 0.8 + 1.4 * viento(velocidad));
     },
   };
 }

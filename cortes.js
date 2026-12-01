@@ -9,8 +9,8 @@ export const CRUCE = 0.35;    // lo que tarda en meterse
 export const AVISO = 0.95;    // segundos mínimos desde que enciende la luz hasta que puede tocar a Homer (aprobado: 0,8 o más)
 export const CERCA = 35, LEJOS = 50; // metros del vehículo en que enciende; más lejos si la velocidad lo pide
 export const DESDE = 300;     // metros de carrera sin cortes (calma y pistas)
-export const PROB = [0.5, 0.7, 0.85, 1];     // por escenario: de cada vehículo que pasa por la distancia de aviso
-export const SEPARA = [350, 260, 180, 130];   // metros mínimos entre un corte y el siguiente
+export const PROB = [0.6, 0.85, 1, 1];      // por escenario: de cada vehículo que pasa por la distancia de aviso
+export const SEPARA = [300, 180, 130, 100];   // metros mínimos entre un corte y el siguiente
 export const COLA = 0.6;      // segundos que el carril de escape sigue libre después de pasar el vehículo
 const TOQUE = 0.8;            // desde z = -0.8 (y hasta largo + 0.8) puede tocar a Homer
 const peor = velocidad => Math.min(TOPE_TURBO, velocidad * 1.5); // la Monster puede agarrarse justo después del aviso

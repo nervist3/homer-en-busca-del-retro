@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { sonidos } from './sonido.js';
 import { anochecer } from './piezas.js';
+import { luzNoche } from './graficos.js';
 
 const GOTAS = 320;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)'); // sin destellos si se pide menos movimiento
@@ -24,6 +25,7 @@ export function crearClima(escena, cielo, sol) {
 
   return (clima, dt) => {
     anochecer(clima.noche);
+    luzNoche.value = clima.noche;
     if (clima.rayos > 0.6 && !quieto.matches && (proximo -= dt) <= 0) {
       rayo = 0.35;
       proximo = 4 + Math.random() * 5;
@@ -38,17 +40,18 @@ export function crearClima(escena, cielo, sol) {
     cielo.color.copy(color).lerp(azul, clima.noche);
     if (clima.neon) cielo.color.lerp(morado, clima.neon * 0.3);
     // el cielo oscurece más que las cosas; el de URBE de noche ya viene oscuro (escenarios.js) y no se apaga otra vez
-    const cieloFijo = escena.userData.cieloDeNoche;
-    escena.backgroundIntensity = (cieloFijo ? 1 : (1 - oscuro) ** 2) + luz * 0.5;
+    const cieloFijo = escena.userData.cieloDeNoche ?? 0; // de 0 a 1: entre dos lugares va por la mitad
+    escena.backgroundIntensity = THREE.MathUtils.lerp((1 - oscuro) ** 2, 1, cieloFijo) + luz * 0.5;
     // la niebla parte siempre del color del lugar
     if (escena.fog) {
       escena.fog.base ??= escena.fog.color.clone();
-      escena.fog.color.copy(escena.fog.base).multiplyScalar(cieloFijo ? 1 : 1 - oscuro);
+      escena.fog.color.copy(escena.fog.base).multiplyScalar(THREE.MathUtils.lerp(1 - oscuro, 1, cieloFijo));
       if (clima.neon) escena.fog.color.lerp(morado, clima.neon * 0.2);
     }
     lluvia.visible = clima.lluvia > 0;
     if (!lluvia.visible) return;
-    lluvia.material.opacity = 0.55 * clima.lluvia;
+    lluvia.material.opacity = (quietud.matches ? 0.28 : 0.55) * clima.lluvia;
+    if (quietud.matches) return; // con «reducir movimiento» no caen ráfagas de gotas
     for (let i = 0; i < GOTAS; i++) {
       const k = i * 6, cae = 20 * dt;
       puntos[k + 1] -= cae; puntos[k + 4] -= cae;

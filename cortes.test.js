@@ -11,7 +11,7 @@ const carro = () => ob('bloque', 1, 530, { f: 1.5 }); // a 45 m cuando Homer lle
 assert.ok(AVISO >= 0.8 && LUZ_SOLA === 0.5 && LUZ_SOLA + CRUCE < AVISO, 'termina de meterse antes de poder tocar');
 for (let v = 14; v <= TOPE_TURBO; v++) for (const f of Object.values(ACERCA)) {
   const [min, max] = ventana(v, f);
-  assert.ok(min >= CERCA && max >= LEJOS && max < NIEBLA && max - min >= 10);
+  assert.ok(min >= CERCA && max >= LEJOS && max < NIEBLA && max - min >= 10 - 1e-9);
   assert.ok((min - 0.8) / (Math.min(TOPE_TURBO, v * 1.5) * f) >= AVISO - 1e-9, `${v} m/s, factor ${f}`);
 }
 assert.deepEqual(ventana(14, 1.3), [CERCA, LEJOS], 'despacio: entre 35 y 50 m');

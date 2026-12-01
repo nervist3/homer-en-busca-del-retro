@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { peligros, elegirCarril, PASEO, MARGEN, MIRA_PASEO, tiroDe, SUELTA, FIN, panicoDe, POSE_BANA, BRAZOS, poseBana, conPose } from './bana.js';
+import { acrobacia, peligros, elegirCarril, PASEO, MARGEN, MIRA_PASEO, tiroDe, SUELTA, FIN, panicoDe, pesosBana, acercar, ZANCADA, CAMBIO_DURA, FUNDIDO, FASE_CAMBIO } from './bana.js';
 import { siguienteTramo, CALMA } from './tramos.js';
 
 const Z = -20, VISTA = 18, p = new Array(3);
@@ -79,29 +79,113 @@ const s = {};
 assert.equal(tiroDe(-0.1, s).peso, 0);
 assert.equal(tiroDe(FIN, s).peso, 0);
 tiroDe(SUELTA * 0.5, s);
-assert.ok(s.cargar > 0.9 && s.soltar === 0 && s.peso > 0.9, 'antes de soltar: lo sostiene en alto');
+assert.ok(s.peso > 0.9 && s.reloj > 0.2 && s.reloj < 16 / 30, 'antes de soltar: cargando');
+assert.ok(Math.abs(tiroDe(SUELTA, s).reloj - 16 / 30) < 1e-9 && s.peso === 1, 'suelta justo en el cuadro 16 del clip');
 tiroDe(SUELTA + 0.05, s);
-assert.ok(s.soltar > 0.5 && s.peso > 0.5, 'recién suelto: latigazo');
+assert.ok(s.reloj > 16 / 30 && s.peso > 0.5, 'recién suelto: latigazo');
+assert.ok(tiroDe(FIN - 1e-6, s).reloj > 0.999 && s.peso < 0.01, 'acaba el clip ya fundido con la carrera');
 let antes = -1;
 for (let t = 0; t < FIN; t += 0.01) {
   tiroDe(t, s);
-  for (const v of [s.cargar, s.soltar, s.peso]) assert.ok(v >= 0 && v <= 1);
+  assert.ok(s.peso >= 0 && s.peso <= 1);
   assert.ok(s.reloj >= antes, 'la animación no va hacia atrás');
   antes = s.reloj;
 }
 
-// poses
-const HUESOS = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm',
-  'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
-for (const [hueso, eje] of [...POSE_BANA, ...Object.values(BRAZOS).flat()]) assert.ok(HUESOS.includes(hueso) && [0, 1, 2].includes(eje), `${hueso} ${eje}`);
-const a = new Float32Array(POSE_BANA.length), cero = { atras: 0, cargar: 0, soltar: 0, panico: 0 };
-assert.equal(poseBana(a, cero, 1), a);
-assert.ok(a.every(v => v === 0) && !conPose(cero), 'sin pesos no hay pose');
-assert.ok(conPose({ ...cero, panico: 0.5 }));
-poseBana(a, { ...cero, atras: 1 }, 0);
-const cabeza = POSE_BANA.findIndex(f => f[0] === 'Head' && f[1] === 1);
-assert.ok(a[cabeza] > 0.5, 'mirar atrás gira la cabeza de verdad');
+// mezcla de clips: siempre suman 1 y ninguno es negativo
+const w = {};
+for (const atras of [0, 0.4, 1]) for (const panico of [0, 0.7, 1]) for (const izq of [0, 0.5, 1]) for (const der of [0, 0.8]) {
+  pesosBana(atras, panico, izq, der, w);
+  const v = Object.values(w);
+  assert.ok(v.every(x => x >= -1e-9 && x <= 1) && Math.abs(v.reduce((a, b) => a + b) - 1) < 1e-9, `${atras} ${panico} ${izq} ${der}: ${v}`);
+}
+assert.equal(pesosBana(1, 0, 0, 0, w).burla, 1);
+assert.equal(pesosBana(1, 1, 0, 0, w).panico, 1, 'en pánico ya no se burla');
+assert.equal(pesosBana(1, 1, 1, 0, w).izq, 1, 'el cambio de carril manda');
+assert.equal(acercar(0, 1, FUNDIDO / 2), 0.5);
+assert.equal(acercar(0.2, 0, 1), 0);
+// el cambio de carril avanza la zancada al ritmo de la carrera: sale en la fase 0,8 (izquierda) y 0,3 (derecha)
+assert.ok(Math.abs(FASE_CAMBIO.izq + CAMBIO_DURA / ZANCADA - 0.8) < 1e-9 && Math.abs((FASE_CAMBIO.der + CAMBIO_DURA / ZANCADA) % 1 - 0.3) < 1e-9);
+// el GLB trae los clips que pide el juego, con las duraciones que supone la mezcla
+{
+  const { readFileSync } = await import('node:fs');
+  const b = readFileSync(new URL('./modelos/bana/bana_cascadeur.glb', import.meta.url));
+  const g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+  const dura = Object.fromEntries(g.animations.map(a => [a.name, Math.max(...a.samplers.map(x => g.accessors[x.input].max[0]))]));
+  const piden = { Run_Base: ZANCADA, Run_Taunt: 2 * ZANCADA, Panic_Run: 32 / 30, Throw_Cafetera: 1, Lane_Switch_L: CAMBIO_DURA, Lane_Switch_R: CAMBIO_DURA, Caught_Defeat: 46 / 30 };
+  for (const [nombre, t] of Object.entries(piden)) assert.ok(Math.abs(dura[nombre] - t) < 1e-3, `${nombre}: ${dura[nombre]}`);
+}
 assert.equal(panicoDe(5, 5), 0);
 assert.equal(panicoDe(4, 5), 0);
 assert.equal(panicoDe(3, 5), 1);
 console.log('bana: todo bien');
+// junto a una valla de agacharse (ronda 3) no cae nada a menos de MARGEN_BARRERA; junto a lo demás, MARGEN_TIRO
+{
+  const { libreEn, MARGEN_TIRO, MARGEN_BARRERA } = await import('./bana.js');
+  const con = tipo => [{ clase: 'obstaculo', tipo, carril: 0, d: 100, largo: 0 }];
+  for (const lado of [-1, 1]) {
+    assert.ok(!libreEn(con('alto'), 0, 100 + lado * (MARGEN_BARRERA - 1), MARGEN_TIRO), 'muy cerca de la valla');
+    assert.ok(libreEn(con('alto'), 0, 100 + lado * (MARGEN_BARRERA + 1), MARGEN_TIRO), 'con aire de la valla');
+    assert.ok(libreEn(con('bajo'), 0, 100 + lado * (MARGEN_TIRO + 1), MARGEN_TIRO), 'lo demás como antes');
+  }
+  const { TOPE } = await import('./logica.js');
+  assert.ok(MARGEN_BARRERA / TOPE >= 0.7, 'al menos 0,7 s para saltar y deslizarse, a la velocidad normal más alta');
+  // antes de la persecución: nunca en el Puente, y cada escenario más seguido
+  const { TIRA_DESDE, esperaTiro } = await import('./bana.js');
+  assert.equal(TIRA_DESDE, 2200);
+  for (const n of [3, 4]) assert.ok(esperaTiro(1, () => 0.5, n) < esperaTiro(1, () => 0.5, n - 1));
+  assert.ok(esperaTiro(1, () => 0) >= 0.8 && esperaTiro(1, () => 0.99) < esperaTiro(1, () => 0, 4), 'en la persecución, mucho más seguido');
+  console.log('margen junto a vallas: todo bien');
+}
+
+// versión 80: las caritas de la persecución
+{
+  const { patronCarita, zigzag, CARITA_QUIETA } = await import('./bana.js');
+  const { ALTURA_SALTO } = await import('./logica.js');
+  const { CARITA_ALTA } = await import('./bana.js');
+  assert.deepEqual([5, 4, 3, 2, 1].map(patronCarita), ['quieta', 'alta', 'zigzag', 'alta', 'zigzag']);
+  // la alta solo se alcanza saltando (se recoge a menos de 1,4 del pecho de Homer, 0,9 sobre los pies)
+  assert.ok(CARITA_ALTA - 0.9 >= 1.4 && CARITA_ALTA - 0.9 - ALTURA_SALTO < 1);
+  for (const c of [-1, 0, 1]) for (let f = 0; f <= 45; f += 0.5) {
+    const x = zigzag(c, f);
+    assert.ok(x >= -1 && x <= 1 && Math.abs(x - c) <= 1);
+    if (f <= CARITA_QUIETA) assert.equal(x, c, 'llega quieta a su carril');
+    assert.ok(Math.abs(zigzag(c, f + 0.1) - x) < 0.03, 'sin saltos');
+  }
+  console.log('caritas: todo bien');
+}
+// ningún tiro cae sobre un evento (versión 81)
+{
+  const { enEvento, tanda, MARGEN_TIRO } = await import('./bana.js');
+  const zona = { d: 500, largo: 100 };
+  assert.ok(!enEvento(300, undefined));
+  for (let d = 400; d < 700; d++) for (const x of [0.2, 0.6, 0.9]) {
+    if (enEvento(d, zona)) continue;
+    for (const t of tanda(d, () => true, () => x)) assert.ok(t.d <= zona.d - MARGEN_TIRO || t.d >= zona.d + zona.largo, `tiro en ${t.d}`);
+  }
+  assert.ok(enEvento(550, zona) && !enEvento(450, zona) && !enEvento(620, zona));
+  console.log('eventos sin tiros: todo bien');
+}
+
+// salto y deslizamiento ante lo que no esquiva de lado (versión 93)
+{
+  const pieza = (tipo, z, extra = {}) => ({ clase: 'obstaculo', tipo, largo: 0, m: { position: { x: 0, z } }, ...extra });
+  const en = (o, v = 16, x = 0, meta = x) => ({ ...acrobacia(Array.isArray(o) ? o : [o], -20, x, meta, v, {}) });
+  assert.deepEqual(en(pieza('alto', -30)), { salto: 0, desliz: 0 }, 'todavía lejos');
+  assert.deepEqual(en(pieza('alto', -20)), { salto: 0, desliz: 1 }, 'bajo la valla va echado del todo');
+  assert.equal(en(pieza('alto', -18)).desliz, 1, 'sigue echado mientras la valla le pasa por el cuerpo');
+  assert.equal(en(pieza('alto', -16)).desliz, 0, 'ya pasó');
+  assert.equal(en(pieza('alto', -22)).desliz, 1, 'ya está echado 2 m antes de llegar');
+  for (const tipo of ['hueco', 'perro', 'carro']) assert.equal(en(pieza(tipo, -20)).salto, 1, `salta: ${tipo}`);
+  assert.equal(en(pieza('carro', -17, { largo: 3.9 })).salto, 1, 'en el aire todo lo largo del carro');
+  assert.deepEqual(en(pieza('bloque', -20)), { salto: 0, desliz: 0 }, 'los vehículos se esquivan de lado');
+  assert.deepEqual(en(pieza('alto', -20, { fuera: true })), { salto: 0, desliz: 0 });
+  assert.deepEqual(en(pieza('alto', -20), 16, 2.3), { salto: 0, desliz: 0 }, 'otro carril');
+  assert.equal(en(pieza('alto', -20), 16, 2.3, 0).desliz, 1, 'el carril al que va también cuenta');
+  assert.equal(en(pieza('bajo', -20)).salto, 0, 'lo que él tira, aún en el aire, no se salta');
+  assert.equal(acrobacia([pieza('bajo', -11)], -11, 0, 0, 16, {}).salto, 1, 'ya caído, si va más cerca de Homer, sí');
+  assert.equal(en([pieza('alto', -20), pieza('hueco', -20)]).salto, 0, 'echado no salta');
+  const rapido = en(pieza('hueco', -26), 32).salto;
+  assert.ok(rapido > 0 && en(pieza('hueco', -26), 16).salto === 0, 'más deprisa, empieza antes');
+}
+console.log('acrobacias de Bana: todo bien');

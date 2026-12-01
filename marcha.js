@@ -5,10 +5,25 @@
 export const MARCHA = 0.7; // parte pedida de los vehículos sueltos de un tramo quieto que va en marcha
 export const FACTOR_MOVIL = 1.7; // el bus largo en contra y las oleadas de tráfico (todos al mismo ritmo: no se alcanzan)
 // factor de acercamiento según el tipo: cuántas veces más rápido que la calle se le acerca a Homer
-export const ACERCA = { bus: 1.45, porpuesto: 1.55, camioneta: 1.65, carro: 1.75 };
-// los sueltos ('bloque') por su índice en SUELTOS de piezas.js; el 4, el carrito de perros calientes, no anda
-export const SUELTOS = ['camioneta', 'camioneta', 'bus', 'porpuesto', null];
+export const ACERCA = { bus: 1.45, porpuesto: 1.55, camioneta: 1.65, moto: 1.7, carro: 1.75 };
+// los sueltos ('bloque') por su índice en SUELTOS de piezas.js; null no anda (el carrito de perros calientes, el de
+// cepillados y el puesto de empanadas). La moto va un 18 % más grande que su archivo: así, como los demás, no se
+// la pasa de un salto
+export const SUELTOS = ['camioneta', 'camioneta', 'bus', 'porpuesto', null, 'moto', null, null];
+export const MOTO = 5;
+export const EN_MARCHA = [0, 1, 2, 3, MOTO]; // los que andan
+// de dónde se sortea un suelto: los que andan salen el doble, así sigue habiendo casi el mismo tráfico
+export const REPARTO = [...EN_MARCHA, ...EN_MARCHA, MOTO, 4, 6, 7]; // la moto sale algo más que los demás
+// alto visible de cada suelto (piezas.js usa estas medidas) y del carro bajo: encima de ellos se corre
+export const ALTO_SUELTO = [2.1, 2.1, 2.4, 2.3, 2.0, 2.0, 1.95, 2.5], ALTO_CARRO = 1.1;
+// techo de un vehículo suelto (0: no es uno). Sin modelo, el más alto
+export const techoSuelto = o => (o.tipo === 'carro' ? ALTO_CARRO : o.tipo === 'bloque' ? ALTO_SUELTO[o.modelo ?? 2] : 0);
 export const BUS_RUEDAS = 2; // bus_claro: el único suelto con las ruedas medidas (ruedas.js)
+// largo del modelo de cada suelto; su trompa queda FRENTE_SUELTO por delante de su sitio y el resto, hacia atrás
+export const LARGO_SUELTO = [3.2, 3.2, 3.3, 3.6, 1.1, 2.19, 1.09, 2.03];
+export const FRENTE_SUELTO = 0.8;
+// pone el modelo y, con él, lo que se alarga el choque por detrás: Homer choca desde z = -0,7 hasta 0,7 + largo
+export const conModelo = (o, i) => Object.assign(o, { modelo: i, largo: Math.max(0, LARGO_SUELTO[i] - FRENTE_SUELTO - 0.7) });
 export const NIEBLA = 100;   // escenarios.js: más allá no se ve nada
 export const VISIBLE = 55;   // metros por delante de Homer en que un vehículo ya se distingue bien
 export const REACCION_VISTA = 0.8; // segundos mínimos desde que se distingue hasta que llega a Homer
@@ -17,7 +32,8 @@ const FUERA = 7;             // juego.js lo quita cuando su cola pasa z = 7
 const HOLGURA = 0.5;
 
 export const factorDe = o => o.f ?? (o.tipo === 'movil' ? FACTOR_MOVIL : 1);
-export const largoDe = o => (o.tipo === 'bloque' ? 2.6 : o.largo || 0); // la buseta suelta no trae largo
+// lo que ocupa de la trompa a la cola (el suelto, el largo de su modelo; sin modelo, 2,6)
+export const largoDe = o => (o.tipo === 'bloque' ? Math.max(2.6, (o.largo || 0) + FRENTE_SUELTO + 0.7) : o.largo || 0);
 const altoDe = o => (o.tipo === 'carro' ? 1 : 2.8);
 const carriles = o => (o.desde === undefined ? [o.carril] : [o.carril, o.desde]); // el que se cambia ocupa los dos
 // lo que se recoge solo estorba si va más bajo que el techo del otro (por encima pasa); los charcos son adorno
@@ -49,7 +65,7 @@ const candidato = o => o.clase === 'obstaculo' && o.desde === undefined && o.f =
 export function ponerEnMarcha(t, c, azar, proporcion = MARCHA) {
   // de atrás hacia adelante: así uno en marcha puede llevar detrás a otro que va a su mismo ritmo
   for (const o of t.objetos.filter(candidato).sort((a, b) => b.d - a.d)) {
-    const tipo = o.tipo === 'carro' ? 'carro' : SUELTOS[o.modelo = Math.floor(azar() * SUELTOS.length)];
+    const tipo = o.tipo === 'carro' ? 'carro' : SUELTOS[conModelo(o, REPARTO[Math.floor(azar() * REPARTO.length)]).modelo];
     c.marcha = Math.min(2, (c.marcha ?? 0) + proporcion);
     if (!tipo || azar() >= c.marcha) continue;
     o.f = ACERCA[tipo];
