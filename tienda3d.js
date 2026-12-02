@@ -25,6 +25,7 @@ export function crearVitrina() {
   }
   // mete el objeto en un plato giratorio, centrado y del mismo tamaño que los demás
   function montar(objeto, inclina) {
+    objeto.removeFromParent(); // el modelo se reutiliza al volver a pintar la tienda: sin esto medía su tamaño ya escalado y saltaba de tamaño en cada compra
     objeto.position.set(0, 0, 0);
     objeto.updateMatrixWorld(true);
     caja.setFromObject(objeto);

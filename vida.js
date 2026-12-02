@@ -4,8 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { B, pieza, pintar } from './piezas.js';
 import { modelo } from './modelos3d.js';
 
-// altura del agua del lago: casi bajo el puente, para que se vea por encima de la baranda en un celular vertical
-export const AGUA = -1.15;
+// altura del agua del lago: 5 m bajo el tablero, con pilares hasta el fondo
+export const AGUA = -5;
 
 const reparto = n => Array.from({ length: n }, (_, i) => i);
 const quietud = matchMedia('(prefers-reduced-motion: reduce)');
@@ -80,8 +80,8 @@ export function poblar(grupos, poner) {
     m.userData.enAhorro = false;
     return m;
   };
-  // dos lanchas de pescar fondeadas en el lago, hundidas hasta su línea de flotación (con «reducir movimiento», quietas)
-  [[-8, -30, 0.5], [9.5, -85, -0.35]].forEach(([x, z, giro], i) => {
+  // dos lanchas de pescar fondeadas en el lago, despejadas de las pilas del puente y hundidas hasta su línea de flotación
+  [[-11.5, -30, 0.5], [12, -85, -0.35]].forEach(([x, z, giro], i) => {
     const lancha = modelo('lancha');
     lancha.rotation.y = giro;
     lancha.position.y = -0.28; // casco bajo la superficie
@@ -242,7 +242,7 @@ export function poblar(grupos, poner) {
     m.userData.enAhorro = false;
     return m;
   };
-  [[-9.5, -62, -6], [11, -40, 4], [-13, -100, 3]].forEach(([x, z, marcha], i) => {
+  [[-12.5, -62, -6], [13, -40, 4], [-15.5, -100, 3]].forEach(([x, z, marcha], i) => {
     const bote = modelo('bote', { largo: 4, giro: [0, Math.PI / 2, 0] });
     bote.position.y = -0.42; // hundido hasta su línea de flotación
     const estela = estelaBote();

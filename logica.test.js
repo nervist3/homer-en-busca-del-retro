@@ -72,8 +72,8 @@ const cero = leerMejoras(null);
 assert.deepEqual(cero, { monster: 0, empanada: 0, verity: 0, iman: 0, doble: 0, zapatos: 0 });
 assert.deepEqual(leerMejoras('basura{'), cero);
 assert.deepEqual(leerMejoras('{"monster":99,"empanada":-3,"verity":"2","otro":1}'), { monster: 5, empanada: 0, verity: 2, iman: 0, doble: 0, zapatos: 0 });
-assert.equal(comprar(99, cero, 'monster'), null);
-const c = comprar(100, cero, 'monster');
+assert.equal(comprar(PRECIOS[0] - 1, cero, 'monster'), null);
+const c = comprar(PRECIOS[0], cero, 'monster');
 assert.deepEqual(c, { chapas: 0, niveles: { ...cero, monster: 1 } });
 assert.equal(cero.monster, 0, 'no cambia lo anterior');
 assert.equal(comprar(1e9, { ...cero, verity: PRECIOS.length }, 'verity'), null, 'tope');
@@ -105,7 +105,9 @@ console.log('logica: todo bien');
 
 // tanda 5: noche, lluvia y trampolín
 import { climaEn, CICLO, ALTURA_TRAMPOLIN } from './logica.js';
-assert.deepEqual(climaEn(0), { lluvia: 0, noche: 0, rayos: 0 });
+assert.deepEqual(climaEn(0), { lluvia: 0, noche: 0, rayos: 0, ocaso: 0 });
+assert.equal(climaEn(760).ocaso, 1, 'el ocaso llega antes de la noche');
+assert.equal(climaEn(420).ocaso, 0, 'con lluvia no hay ocaso');
 assert.equal(climaEn(420).lluvia, 1);
 assert.equal(climaEn(CICLO + 1000).noche, 1, 'se repite');
 for (let m = 0; m < CICLO; m++) { const c = climaEn(m); assert.ok(c.lluvia >= 0 && c.lluvia <= 1 && c.noche >= 0 && c.noche <= 1 && !(c.lluvia && c.noche)); }

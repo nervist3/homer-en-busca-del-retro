@@ -9,6 +9,7 @@ const quieto = matchMedia('(prefers-reduced-motion: reduce)'); // sin destellos 
 
 export function crearClima(escena, cielo, sol) {
   const luces = [cielo.intensity, sol.intensity], color = cielo.color.clone(), azul = new THREE.Color(0x8fa6ff);
+  const naranja = new THREE.Color(0xff9a4d), solBase = sol.color.clone(); // ocaso: logica.js (climaEn.ocaso)
   const morado = new THREE.Color(0xc04dff); // el Modo Infinito tiñe luz y niebla (clima.neon, de 0 a 1)
   const puntos = new Float32Array(GOTAS * 6);
   const gota = (i, y) => {
@@ -38,15 +39,18 @@ export function crearClima(escena, cielo, sol) {
     cielo.intensity = luces[0] * (1 - oscuro * 0.65);
     sol.intensity = luces[1] * (1 - oscuro);
     cielo.color.copy(color).lerp(azul, clima.noche);
+    const ocaso = (clima.ocaso ?? 0) * (1 - (escena.userData.cieloDeNoche ?? 0)) * (1 - clima.noche); // luz naranja antes de oscurecer
+    if (ocaso > 0) { cielo.color.lerp(naranja, ocaso * 0.6); sol.color.copy(solBase).lerp(naranja, ocaso * 0.9); } else sol.color.copy(solBase);
     if (clima.neon) cielo.color.lerp(morado, clima.neon * 0.3);
     // el cielo oscurece más que las cosas; el de URBE de noche ya viene oscuro (escenarios.js) y no se apaga otra vez
     const cieloFijo = escena.userData.cieloDeNoche ?? 0; // de 0 a 1: entre dos lugares va por la mitad
-    luzFarol.value = Math.min(1, Math.max(cieloFijo, 0.22 + clima.noche * 0.78 + clima.lluvia * 0.42));
+    luzFarol.value = Math.min(1, Math.max(cieloFijo, clima.noche + clima.lluvia * 0.52));
     escena.backgroundIntensity = THREE.MathUtils.lerp((1 - oscuro) ** 2, 1, cieloFijo) + luz * 0.5;
     // la niebla parte siempre del color del lugar
     if (escena.fog) {
       escena.fog.base ??= escena.fog.color.clone();
       escena.fog.color.copy(escena.fog.base).multiplyScalar(THREE.MathUtils.lerp(1 - oscuro, 1, cieloFijo));
+      if (ocaso > 0) escena.fog.color.lerp(naranja, ocaso * 0.55);
       if (clima.neon) escena.fog.color.lerp(morado, clima.neon * 0.2);
     }
     if (charco.estado) {

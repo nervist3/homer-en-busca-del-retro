@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PUNTOS_POR_SEGUNDO, NIVELES, MEJORAS, PRECIOS, PRECIO_TABLA, PRECIO_VENTAJA, VENTAJA, velocidadMundo, ALTURA_TRAMPOLIN, DURA_TABLA, duracionDe, leerMejoras, comprar, nivelDe, loQueFalto, faltaMarca, AVISO_MARCA, choca, COMBO, premioRaspando, premioCaja, FICHAS_JEFE, ladeoCamara, aperturaDe, sacudida, DEFORMA, deformacion, pisoBajo, RACHA, siguienteRacha, graciaAlAterrizar, reintentaConEspacio, alturaCamara, DESLIZ, restoDesliz, pisada, CAIDA_ALTA, caidaRapida, resumenCuadros, nitidez, vigilarFluidez, estallidoDe, PLAZO_REVIVIR, restoRevivir, velocidadReal, cruza, ANCHO, SEGUIR, SALTO, GRAVEDAD, IMPULSO, BAJADA, velocidadDe, volar, duracionSalto, zancadaDe, SPRINT, ladeoCuerpo, seguirCamara, zDeChoque, seApoya, VUELO, vueloChoque, COYOTE, puedeSaltar, premioRacha, RACHA_LARGA, hayFuegos, gestoNuevo, pasarGesto, porUnPelo, trotePerro, brincoPerro, caidaChapa } from './logica.js';
+import { PUNTOS_POR_SEGUNDO, NIVELES, MEJORAS, PRECIOS, PRECIO_TABLA, PRECIO_VENTAJA, VENTAJA, velocidadMundo, MINIMA_LENTA, ALTURA_TRAMPOLIN, DURA_TABLA, duracionDe, leerMejoras, comprar, nivelDe, loQueFalto, faltaMarca, AVISO_MARCA, choca, COMBO, premioRaspando, premioCaja, FICHAS_JEFE, ladeoCamara, aperturaDe, sacudida, DEFORMA, deformacion, pisoBajo, RACHA, siguienteRacha, graciaAlAterrizar, reintentaConEspacio, alturaCamara, DESLIZ, restoDesliz, pisada, CAIDA_ALTA, caidaRapida, resumenCuadros, nitidez, vigilarFluidez, estallidoDe, PLAZO_REVIVIR, restoRevivir, velocidadReal, cruza, ANCHO, SEGUIR, SALTO, GRAVEDAD, IMPULSO, BAJADA, velocidadDe, volar, duracionSalto, zancadaDe, SPRINT, ladeoCuerpo, seguirCamara, zDeChoque, seApoya, VUELO, vueloChoque, COYOTE, puedeSaltar, premioRacha, RACHA_LARGA, hayFuegos, gestoNuevo, pasarGesto, porUnPelo, trotePerro, brincoPerro, caidaChapa } from './logica.js';
 import { TECHO, techoDe, FACTOR_MOVIL, CALMA, calentamiento, contacto, siguienteTramo, arcoZapatos, vehiculos, MALTA_DESDE, aLimpiar, RADIO_TABLA, huecoDe, PRIMER_EVENTO } from './tramos.js';
 import { conjunto, multiplicador, palabraDe, leerMetas, avanzar, recogerLetra, abrirCaja, costoRevivir, PRECIO_MALTA, comprarMalta, cobrarDiario, lograr, LOGROS, DIARIO, DISENOS, eventoDe, elegirDiseno, ESTELAS, elegirEstela, avanzarEvento, cobrarEvento, LOGRO_RACHA, LOGRO_PELOS, anotarPartida, anotarInfinito, infinitoAbierto, EMPANADAS, elegirEmpanada, anotarRecord, fechaDe, CAJAS, PRIMERA_CAJA, CAJA_CADA, sorteoCaja, abrirPendiente } from './metas.js';
 import { TABLAS_NUEVAS, tablaDiseno, TIRADOS, valla, buseta, larga, rampa, marca, chapa, hueco, callejero, trampolin, PODERES, busCruza, malta, cofre, letraModelo, BUSETAS, carro, cava, charco, luzCruce } from './piezas.js';
@@ -24,13 +24,14 @@ import { PLANOS, encuadreMenu, posePerro } from './menu.js';
 import { quietos } from './perros.js';
 import { crearApertura } from './apertura.js';
 import { crearVitrina } from './tienda3d.js';
+import { TRUCO_PUNTOS, atributoDe, radioExplosion, radioImanTabla, radioImanLetras, factorMundoTabla, factorTruco, valorChapa, factorGiro, aguantaRoce, chapasPorSalto, vidasTabla, factorSalto, factorCajas } from './atributos.js';
 import { COSTADO, MONTAR, LADEO, GROSOR, PLANTA, OLA, GIRO, ola, montar, ladeoEmpanada } from './empanada.js';
 import { peligros, elegirCarril, acrobacia, MIRA_PASEO, tiroDe, SUELTA, FIN, panicoDe, ZANCADA, CAMBIO_DURA, FUNDIDO, FASE_CAMBIO, acercar, pesosBana, tanda, esperaTiro, libreEn, TIRA_DESDE, patronCarita, zigzag, CARITA_ALTA, enEvento } from './bana.js';
 import { sortearTruco, inclinacionTabla, trucoTabla, culebra, CULEBREA } from './tablas.js';
 import { FESTEJO, velocidadInfinito, velocidadSolo, enVuelta, climaInfinito, proximoToken, CERCA_TOKEN, seEscapa, INTRO_TOKEN, introToken } from './infinito.js';
 import { tokenPirata, animarToken, tokenEsperanza } from './token.js';
 
-const VERSION = 118;       //se ve en el menú: sirve para saber si el celular ya cargó los cambios
+const VERSION = 130;//se ve en el menú: sirve para saber si el celular ya cargó los cambios
 const DESLIZADA = 45;        // píxeles que debe recorrer el dedo para contar como movimiento
 const ESQUIVE = 0.38;        // segundos que dura la animación de cambiar de carril
 // carril, salto y bajada rápida vienen de logica.js (los mismos que usa la simulación de simular.js)
@@ -44,13 +45,13 @@ let partidasJugadas = 0;     // cada partida alterna entre las dos canciones
 const CUENTA = 3;            // segundos de cuenta atrás al reanudar
 const TROPIEZO = 8;          // si vuelve a tropezar en este tiempo, pierde
 const TRASTABILLA = 0.5;     // lo que se ve tropezar (lo mismo que la viñeta del golpe); TROPIEZO es la jugabilidad
-const ATERRIZA = 0.34;       // lo que tarda en absorber la caída y volver a correr (Caida_A_Carrera)
+const ATERRIZA = 0.4;        // lo que tarda en absorber la caída y volver a correr (Caida_A_Carrera)
 const LEVANTA = 0.34, BAJA_EMPANADA = 0.47, SUBE_TABLA = 0.37, BAJA_TABLA = 0.34; // lo que duran esas transiciones
 const RODAR = 0.55;          // voltereta al caer de un techo
 const CAPITULO = 3.8;        // segundos de la tarjeta al llegar a un escenario
 const BURLA = 2.2;           // segundos de burla de Bana
 const INTRO = 4.2;           // el robo de los perros, una vez por sesión
-const SALIDA = 2.6;          // la escena de arranque desde el menú (un toque la salta)
+const SALIDA = 3.4;         // la escena de arranque desde el menú (un toque la salta)
 const ESPERA = 500;          // ms sin botones al perder, para que no cuente un toque de la carrera
 const PISTAS = [[3, 'Desliza a los lados: las busetas no se saltan, se esquivan'], [45, 'Desliza hacia arriba para saltar'], [90, 'Desliza hacia abajo para deslizarte'],
   [135, 'Sube por las rampas amarillas y corre por los techos'], [185, 'Toca dos veces para usar tu tabla: aguanta un choque']];
@@ -332,7 +333,7 @@ function animar(nombre) {
   // las poses (salto, deslizamiento, aterrizaje, caída por choque...) no corren solas: posar() les pone el instante exacto
   a.timeScale = nombre in POSES ? 0 : 1;
   a.play();
-  if (actual) actual.crossFadeTo(a, nombre.startsWith('esquive') ? 0.06 : nombre.startsWith('carril') ? 0.1 : nombre === 'deslizar' ? 0.06 : nombre === 'aterrizar' || nombre === 'tropezon' ? 0.1 : 0.12, false); // el esquive es corto: entra rápido
+  if (actual) actual.crossFadeTo(a, nombre.startsWith('esquive') ? 0.06 : nombre.startsWith('carril') ? 0.1 : nombre === 'correr' && (actual === anim.deslizar || actual === anim.rodar) ? 0.24 : nombre === 'deslizar' ? 0.06 : nombre === 'aterrizar' || nombre === 'tropezon' ? 0.1 : 0.12, false); // el esquive es corto: entra rápido
   actual = a;
 }
 // empieza la animación sin mezclarla con la anterior
@@ -341,12 +342,15 @@ function ponerAnim(nombre) { actual = null; mezclador.stopAllAction(); animar(no
 // clave: [nombre del clip, segundos]
 const TRANSICIONES = {
   empanadaSubir: 'Empanada_Subir', empanadaBajar: 'Empanada_Bajar', carrilIzq: 'Carril_Izq', carrilDer: 'Carril_Der',
-  caidaCarrera: 'Caida_A_Carrera', levantar: 'Deslizar_A_Carrera', tablaSubir: 'Tabla_Subir', tablaBajar: 'Tabla_Bajar', tablaAgacharse: 'Tabla_Agacharse',
+  caidaCarrera: 'Caida_A_Carrera', tablaSubir: 'Tabla_Subir', tablaBajar: 'Tabla_Bajar', tablaAgacharse: 'Tabla_Agacharse',
+  deslizarCarrera: 'Deslizar_A_Carrera', arranque: 'Arranque_Sprint', revivirLevantar: 'Revivir_Levantarse', // los tres son nuevos (v2)
 };
 const POSES = {
   empanadaSubir: [[0, 0], [1, 0.6]], empanadaBajar: [[0, 0], [1, 14 / 30]], carrilIzq: [[0, 0], [1, 0.3]], carrilDer: [[0, 0], [1, 0.3]],
-  caidaCarrera: [[0, 0], [1, 10 / 30]], levantar: [[0, 0], [1, 10 / 30]], tablaSubir: [[0, 0], [1, 11 / 30]], tablaBajar: [[0, 0], [1, 10 / 30]], tablaAgacharse: [[0, 0], [1, 0.6]],
-  tablaSalto: [[0, 0], [1, 1]],                                            // un segundo de clip = el salto entero
+  caidaCarrera: [[0, 0], [1, 10 / 30]], tablaSubir: [[0, 0], [1, 11 / 30]], tablaBajar: [[0, 0], [1, 10 / 30]], tablaAgacharse: [[0, 0], [1, 0.6]],
+  deslizarCarrera: [[0, 0], [1, 10 / 30]], arranque: [[0, 0], [1, 16 / 30]],
+  saltoCompleto: [[0, 0], [1, 22 / 30]], saltoLargo: [[0, 0], [1, 18 / 30]], saltoAterrizaje: [[0, 0], [1, 12 / 30]],
+  tablaSalto: [[0, 0], [1, 1]],                                          // un segundo de clip = el salto entero
   saltar: [[0, 0], [0.2, 2 / 30], [0.5, 4 / 30], [1, 4 / 30]],             // despega y recoge las rodillas (Cascadeur)
   deslizar: [[0, 0], [0.1, 4 / 30], [0.87, 8 / 30], [1, 12 / 30]],          // baja rápido, pasa tendido bajo la valla y se levanta
   aterrizar: [[0, 0], [0.45, 2 / 30], [1, 6 / 30]],                         // el fondo de las rodillas, ya terminado el fundido
@@ -499,7 +503,7 @@ async function cargar() {
   tabla = new THREE.Group();
   tabla.visible = false;
   escena.add(tabla);
-  const [correr, cascadeur, extra, trucos, esquives, nuevas, deTabla, transiciones, villano, banaClips, burla, piks, ganda] = await Promise.all(['homer/homer_correr', 'homer/homer_cascadeur', 'homer/homer_extra', 'homer/homer_trucos', 'homer/homer_esquive', 'homer/homer_anim2', 'homer/homer_tabla', 'homer/homer_transiciones', 'bana/bana_correr', 'bana/bana_cascadeur', 'bana/bana_burla', 'piks/piks_correr', 'ganda/ganda_correr']
+  const [correr, cascadeur, extra, trucos, esquives, nuevas, deTabla, transiciones, transicionesV2, saltosV2, villano, banaClips, burla, piks, ganda, banaV2] = await Promise.all(['homer/homer_correr', 'homer/homer_cascadeur', 'homer/homer_extra', 'homer/homer_trucos', 'homer/homer_esquive', 'homer/homer_anim2', 'homer/homer_tabla', 'homer/homer_transiciones', 'homer/homer_transiciones_v2', 'homer/homer_salto_v2', 'bana/bana_correr', 'bana/bana_cascadeur', 'bana/bana_burla', 'piks/piks_correr', 'ganda/ganda_correr', 'bana/bana_transiciones_v2']
     .map(n => loader.loadAsync(`modelos/${n}.glb`)));
   [piks, ganda].forEach((gltf, i) => {
     const m = vestir(perros[i].grupo, gltf);
@@ -522,6 +526,9 @@ async function cargar() {
     lanzar: mezcladorBana.clipAction(parte(deBana('Throw_Cafetera'), true)),
     atrapado: unaVez(mezcladorBana.clipAction(deBana('Caught_Defeat'))),
     parado: mezcladorBana.clipAction(enSitio(burla.animations[0])), // burlándose, de frente
+    // salto y deslizamiento hechos en Cascadeur: mandan sobre la carrera mientras pasa por encima o por debajo de una valla
+    saltar: mezcladorBana.clipAction(enSitio(banaV2.animations.find(c => c.name === 'Bana_Salto'), baseBana)),
+    deslizar: mezcladorBana.clipAction(enSitio(banaV2.animations.find(c => c.name === 'Bana_Deslizar'), baseBana)),
   };
   for (const a of Object.values(animBana).flat()) a.play();
   for (const a of [...animBana.izq, ...animBana.der]) unaVez(a);
@@ -552,7 +559,13 @@ async function cargar() {
   // sobre la tabla tiene las suyas (modelos/v2/tabla_homer.py), con los pies ya en su sitio
   for (const [clave, nombre] of [['tablaSurf', /^Tabla_Surf/], ['tablaSalto', /^Tabla_Salto/]]) anim[clave] = clip(deTabla.animations, nombre);
   // los pasos de una animación a otra (modelos/homer/homer_transiciones.glb): empiezan y acaban exactamente en la pose vecina
-  for (const [clave, nombre] of Object.entries(TRANSICIONES)) anim[clave] = clip(transiciones.animations, new RegExp(`^${nombre}$`));
+  // (homer_transiciones_v2.glb, hechos en Cascadeur, tiene prioridad; Carril_Izq/Der y Tabla_Agacharse siguen en el primero)
+  for (const [clave, nombre] of Object.entries(TRANSICIONES)) anim[clave] = clip(transicionesV2.animations.some(c => c.name === nombre) ? transicionesV2.animations : transiciones.animations, new RegExp(`^${nombre}$`));
+  // el salto completo, en Cascadeur (homer_salto_v2.glb): despega, recoge, cae y se queda listo para aterrizar
+  for (const [clave, nombre] of [['saltoCompleto', 'Salto_Completo'], ['saltoLargo', 'Salto_Largo'], ['saltoAterrizaje', 'Salto_Aterrizaje']]) anim[clave] = clip(saltosV2.animations, new RegExp(`^${nombre}$`));
+  anim.celebrar = clip(transicionesV2.animations, /^Victoria_Homer$/); // festejo nuevo en Cascadeur (bucle)
+  anim.revivirLevantar.setLoop(THREE.LoopOnce, 1); // se levanta y se queda en la pose de carrera hasta que acabe la cuenta
+  anim.revivirLevantar.clampWhenFinished = true;
   animar('reposo');
 }
 
@@ -615,9 +628,11 @@ function moverBana(dt) {
   acrobacia(j.banaPiso < 0.5 ? objetos : [], bana.position.z, bana.position.x, carril * ANCHO, j.velocidad, acro);
   j.banaSalto += (acro.salto - j.banaSalto) * Math.min(1, dt * 18);
   j.banaDesliz += (acro.desliz - j.banaDesliz) * Math.min(1, dt * 16);
-  bana.position.y = j.banaPiso + j.banaSalto * BRINCO_BANA + j.banaDesliz * LOMO;
-  bana.rotation.x = j.banaDesliz * ECHADO - j.banaSalto * 0.15;
-  bana.scale.z = bana.scale.x * (1 - APLASTE * j.banaDesliz);
+  // los clips de Cascadeur (mezclarBana) ya levantan, inclinan y aplastan por sí solos: lo que ellos hacen, no se repite aquí
+  const [ws, wd] = [j.pesoSaltoBana ?? 0, j.pesoDeslizBana ?? 0];
+  bana.position.y = j.banaPiso + j.banaSalto * BRINCO_BANA * (1 - ws) + j.banaDesliz * LOMO * (1 - wd);
+  bana.rotation.x = j.banaDesliz * ECHADO * (1 - wd) - j.banaSalto * 0.15 * (1 - ws);
+  bana.scale.z = bana.scale.x * (1 - APLASTE * j.banaDesliz * (1 - wd));
   // gotas de sudor
   j.sudor -= dt;
   if (j.pesoPanico > 0.5 && !calma && j.sudor <= 0) {
@@ -637,9 +652,18 @@ function mezclarBana(dt) {
   const calma = quietud.matches, paso = Math.min(2.7, zancadaDe(j.ritmo ?? j.velocidad) * SPRINT.ritmo * ZANCADA / ZANCADA_HOMER) * (1 + 0.15 * j.pesoPanico);
   for (const lado of ['izq', 'der']) cambio[lado] = acercar(cambio[lado], cambio.lado === lado && animBana[lado][0].time < CAMBIO_DURA - FUNDIDO ? 1 : 0, dt);
   pesosBana(j.atras, j.pesoPanico, cambio.izq, cambio.der, pesos);
+  // salto y deslizamiento: el clip corre mientras dura y tapa a la carrera según cuánto lleva encima de la valla
+  const gestos = [['saltar', j.banaSalto, 0.6, 'pesoSaltoBana'], ['deslizar', j.banaDesliz, 16 / 30, 'pesoDeslizBana']];
+  const tapa = gestos.reduce((m, [, e]) => Math.max(m, Math.min(1, e * 4)), 0) * (calma ? 0 : 1);
+  for (const [id, envuelto, dura, clave] of gestos) {
+    const a = animBana[id], activa = envuelto > 0.05 && !calma;
+    j[id + 'T'] = activa ? Math.min(dura, (j[id + 'T'] ?? 0) + dt) : 0;
+    a.timeScale = 0; a.time = j[id + 'T'];
+    a.weight = j[clave] = activa ? Math.min(1, envuelto * 4) : 0;
+  }
   for (const id in BANA_PARTES) {
-    animBana[id][0].weight = pesos[id];
-    animBana[id][1].weight = pesos[id] * (1 - tiro.peso);
+    animBana[id][0].weight = pesos[id] * (1 - tapa);
+    animBana[id][1].weight = pesos[id] * (1 - tapa) * (1 - tiro.peso);
   }
   animBana.lanzar.time = tiro.reloj;
   animBana.lanzar.weight = tiro.peso;
@@ -734,7 +758,7 @@ function terminarIntro() {
   if (j.salida > 0) salir(0);
 }
 // la cámara pasa por estos puntos: [cámara], [adónde mira]. El primero es donde estaba; el último, la de carrera
-const RUTA_SALIDA = [[[2.6, 0.8, 4], [-0.1, 0.85, -0.2]], [[3.9, 1.6, 2], [0, 1, -0.15]], [[1.5, 3.2, 5], [0, 1.1, -1.6]]];
+const RUTA_SALIDA = [[[0.7, 0.5, 3.1], [0, 1.15, 0]], [[3.4, 1.2, 1], [0, 1.2, -0.2]], [[0.6, 2.8, 4.5], [0, 1, -2.5]]]; // plano bajo de héroe, vuelta de lado mientras salta y subida por detrás
 const tramoSuave = THREE.MathUtils.smoothstep;
 // escena de arranque: Bana pasa corriendo con los pugs, Homer brinca, se voltea en el aire, cae y sale disparado
 function salir(dt) {
@@ -749,15 +773,32 @@ function salir(dt) {
   const v = 1 - j.salida / SALIDA, u = tramoSuave(v, 0, 1);
   camara.position.copy(j.ruta.camara.getPoint(u));
   camara.lookAt(j.ruta.mira.getPoint(u));
-  camara.fov = 60 + Math.sin(Math.PI * tramoSuave(v, 0.7, 1)) * 12; // tirón al arrancar
+  camara.fov = THREE.MathUtils.lerp(50, 60, tramoSuave(v, 0.05, 0.32)) + Math.sin(Math.PI * tramoSuave(v, 0.66, 1)) * 20; // lente cerrado al inicio y tirón al arrancar
   camara.updateProjectionMatrix();
+  // golpes de la escena (cada uno una sola vez): despegue, caída y arranque, con sonido, humo, onda en el piso y sacudida
+  const ruta = j.ruta;
+  if (v >= 0.3 && !ruta.despegue) { ruta.despegue = true; sonidos.salto(); vibrar(20); efectos.soltar(0xe8d9c0, 0, 0.12, 0, { n: ahorro ? 8 : 18, fuerza: 2, tam: 0.1, vida: 0.45, crece: 1.3, haciaLado: 2 }); ruta.sacude = 0.2; }
+  if (v >= 0.64 && !ruta.cae) { ruta.cae = true; sonidos.aterrizar(); efectos.soltar(0xe8d9c0, 0, 0.12, 0.3, { n: ahorro ? 10 : 26, fuerza: 2.4, tam: 0.12, vida: 0.5, crece: 1.4, haciaLado: 2 }); ruta.sacude = 0.3; }
+  if (v >= 0.7 && !ruta.lanza) {
+    ruta.lanza = true; sonidos.lanzar();
+    efectos.explosion(0xff4a2e, 0, 0, 0, 8, { ahorro });
+    efectos.soltar(0xfff1a8, 0, 0.5, 0.4, { n: ahorro ? 10 : 30, fuerza: 3.5, tam: 0.1, vida: 0.5, luz: true, haciaAtras: 4, estira: 0.05 });
+    ruta.sacude = 0.4;
+  }
+  if (ruta.sacude > 0) {
+    ruta.sacude = Math.max(0, ruta.sacude - dt);
+    camara.position.x += Math.sin(ruta.sacude * 90) * ruta.sacude * 0.25;
+    camara.position.y += Math.cos(ruta.sacude * 70) * ruta.sacude * 0.2;
+  }
+  $('lineas').style.opacity = ahorro ? 0 : 0.55 * tramoSuave(v, 0.7, 0.78) * (1 - tramoSuave(v, 0.78, 1)); // líneas de velocidad al salir disparado
   // Homer: mira de frente, brinca girando hasta dar la espalda, cae y corre
   const salto = THREE.MathUtils.clamp((v - 0.3) / 0.34, 0, 1);
-  homer.rotation.set(0, Math.PI * (1 - tramoSuave(salto, 0.05, 0.9)), 0);
-  homer.position.set(0, j.pie = Math.sin(Math.PI * salto) * 0.9, 0); // pisar() apoya los pies en «pie»: sin él, desaparecía
+  homer.rotation.set(0, Math.PI * (1 - tramoSuave(salto, 0, 0.3)), 0); // se voltea al agacharse, antes del giro
+  homer.position.set(0, j.pie = Math.sin(Math.PI * salto) * 0.45, 0); // pisar() apoya los pies en «pie»: sin él, desaparecía
   if (v < 0.3) animar('reposo');
-  else if (salto < 1) { animar('saltar'); posar('saltar', salto); }
+  else if (salto < 1) { animar('voltereta'); posar('voltereta', salto); } // mortal hacia atrás (antes era la pose de salto girando, que se veía como gatear en el aire)
   else if (v < 0.72) { animar('aterrizar'); posar('aterrizar', (v - 0.64) / 0.08); }
+  else if (v < 0.88) { animar('arranque'); posar('arranque', (v - 0.72) / 0.16); } // salida baja hecha en Cascadeur
   else animar('correr');
   if (v > 0.66 && !j.ruta.grito) { j.ruta.grito = true; anunciar('¡A POR BANA!', 'record'); vibrar(40); }
   if (j.robo) { // pasa de largo con los perros y se pierde adelante
@@ -770,6 +811,7 @@ function salir(dt) {
     }
   }
   if (j.salida > 0) return;
+  j.lineas = -1; // que el bucle de carrera tome las líneas de velocidad desde cero
   encuadrar(false);
   if (j.robo) for (const p of perros) { p.grupo.visible = false; p.grupo.position.set(p.lado * 1.05, 0, 1); }
   bana.position.set(0, 0, MANO_Z);
@@ -1007,6 +1049,7 @@ function quitarTokenIntro() {
 }
 function despejar() {
   dejarPortada(); // antes que nada: si no, encuadrar() escondía después a Bana
+  $('lineas').style.opacity = 0;
   quitarTokenIntro();
   objetos.forEach(quitar); objetos = [];
   marcaPista.visible = false;
@@ -1402,7 +1445,7 @@ function pintarTienda() {
         if (que === 'Tabla' && metas.tablas < 1) notaTienda = 'Diseño elegido. Compra «Uso de tabla» en «Más» para usarlo en carrera.';
         return true;
       });
-    const li = casilla(nombre, '', comprarEsta, { ...vista(cosa), ver: () => probar(clave, cosa) });
+    const li = casilla(nombre, clave === 'diseno' ? `${atributoDe(id).nombre}: ${atributoDe(id).texto}` : '', comprarEsta, { ...vista(cosa), ver: () => probar(clave, cosa) });
     li.classList.toggle('enUso', enUso);
     return li;
   });
@@ -1478,7 +1521,7 @@ function probar(clave, cosa) {
   encuadrar(true);
   prueba = { clave, cosa, alto };
   bana.visible = false;
-  pantalla('prueba', cosa.nombre, [clave !== 'estela' ? 'Así se ve. Solo cambia la apariencia.'
+  pantalla('prueba', cosa.nombre, [clave === 'diseno' ? `${atributoDe(cosa.id).nombre}: ${atributoDe(cosa.id).texto}` : clave !== 'estela' ? 'Así se ve. Solo cambia la apariencia.'
     : !cosa.colores ? 'Homer corre sin estela.' : ahorro || quietud.matches ? 'La estela no sale en modo ahorro ni con «reducir movimiento».' : 'Así se ve al correr. Solo cambia la apariencia.']);
   ponerAnim(clave === 'estela' ? 'correr' : 'reposo');
   if (clave === 'diseno') { // la tabla sola, grande y de cara a la cámara
@@ -1736,6 +1779,8 @@ function usarTabla() {
   if (!j || j.pausa || j.muerto !== undefined || j.poder.tabla > 0 || metas.tablas < 1) return;
   metas.tablas--;
   j.usoTabla = true;
+  j.vidasTabla = vidasTabla(metas.diseno); // el patacón aguanta dos choques
+  if (factorCajas(true, metas.diseno) > 1) j.proximaCaja = Math.min(j.proximaCaja ?? Infinity, j.recorrido + 140); // la pirata trae una caja pronto
   if (j.enSuelo && !j.montado && !quietud.matches) j.subeTabla = SUBE_TABLA;
   j.poder.tabla = DURA_TABLA;
   guardar();
@@ -1785,7 +1830,9 @@ function golpe(o, deLado = false) {
     chocar();
     return true;
   }
-  j.poder.tabla = 0;
+  j.vidasTabla = (j.vidasTabla ?? 1) - 1;
+  const quedan = j.vidasTabla;
+  if (quedan <= 0) j.poder.tabla = 0;
   j.congela = 0.09;
   j.gracia = 1.5;
   j.tropiezo = 0;
@@ -1793,12 +1840,13 @@ function golpe(o, deLado = false) {
   j.sacude = 0.22;
   // la tabla revienta y se lleva todo lo que haya a 30 m
   quitar(o);
-  for (const x of aLimpiar(objetos, j.recorrido, RADIO_TABLA)) quitar(x);
-  efectos.explosion(PODER.tabla.color, homer.position.x, j.y, 0, RADIO_TABLA, { calma: quietud.matches, ahorro });
+  const radio = radioExplosion(metas.diseno, RADIO_TABLA); // la candela limpia más lejos
+  for (const x of aLimpiar(objetos, j.recorrido, radio)) quitar(x);
+  efectos.explosion(PODER.tabla.color, homer.position.x, j.y, 0, radio, { calma: quietud.matches, ahorro });
   if (estallidoDe(ahorro, quietud.matches).destello) fogonazo();
   sonidos.choque();
   sonidos.poder();
-  aviso('¡La tabla te salvó!', 2);
+  aviso(quedan > 0 ? '¡La tabla aguantó! Te queda un choque más' : '¡La tabla te salvó!', 2);
   ganarLogro('salvado');
   return false;
 }
@@ -1854,7 +1902,7 @@ function revivir() {
   homer.position.set(j.carril * ANCHO, 0, 0);
   camara.position.set(homer.position.x * 0.5, CAMARA.y, CAMARA.z);
   mostrarJuego();
-  ponerAnim('correr');
+  ponerAnim(quietud.matches ? 'correr' : 'revivirLevantar'); // se levanta del suelo
   callarVoz();
   hablar('Homer', 'revivir', { prioridad: 3 });
   if (j.infinito === undefined) banaCorre();
@@ -1900,6 +1948,8 @@ function raspar(nombre = '¡Raspando') {
   // racha de raspones: el cartel cambia de color
   cartelPremio(`${nombre}${j.combo > 1 ? ` x${j.combo}` : ''}! +${numero(premio)}`, premio, j.combo > 2);
   sonidos.lanzar();
+  vibrar(18);
+  efectos.soltar(0xffe14a, homer.position.x, j.y + 0.9, 0.2, { n: quietud.matches ? 4 : ahorro ? 8 : 16, fuerza: 2.2, tam: 0.06, vida: 0.35, luz: true }); // chispas del roce
   if (Math.random() < 0.5) hablar('Homer', 'raspando', { prioridad: 1 });
 }
 function cartelPremio(texto, puntos, destacado) {
@@ -2299,11 +2349,12 @@ function preparar(velocidad) {
     // cada tanto, en vez de lo de siempre, una caja con Maltas
     if (libres.length && enHueco >= (j.proximaCaja ??= j.recorrido + PRIMERA_CAJA)) {
       crear({ clase: 'cofre', tipo: sorteoCaja(), carril: azar(libres), d: enHueco });
-      j.proximaCaja = enHueco + CAJA_CADA[0] + Math.random() * (CAJA_CADA[1] - CAJA_CADA[0]);
+      j.proximaCaja = enHueco + (CAJA_CADA[0] + Math.random() * (CAJA_CADA[1] - CAJA_CADA[0])) / factorCajas(j.poder.tabla > 0, metas.diseno);
     } else if (libres.length) {
       if (j.tramos % 3 === 1) crear({ clase: 'poder', tipo: azar(SORTEO), carril: azar(libres), d: enHueco });
       const palabra = palabraDe(metas.reto.fecha);
-      if (j.tramos % 2 === 0 && metas.reto.letras < palabra.length) crear({ clase: 'letra', tipo: palabra[metas.reto.letras], carril: azar(libres), d: enHueco });
+      // una sola a la vez: si no, quedan por delante copias de la misma letra que ya no sirven
+      if (j.tramos % 2 === 0 && metas.reto.letras < palabra.length && !objetos.some(o => o.clase === 'letra' && !o.fuera)) crear({ clase: 'letra', tipo: palabra[metas.reto.letras], carril: azar(libres), d: enHueco });
       if (j.tramos % 6 === 5) crear({ clase: 'poder', tipo: 'caja', carril: azar(libres), d: enHueco });
     }
     // mientras duren los zapatos, un arco en cada espacio invita a saltar
@@ -2324,7 +2375,7 @@ function recoger(o) {
   const { x, y, z } = o.m.position;
   quitar(o);
   if (o.clase === 'chapa') {
-    j.chapas++;
+    j.chapas += valorChapa(j.poder.tabla > 0, metas.diseno); // la tabla de oro las vale doble
     if (j.chapas >= 350) ganarLogro('chapas');
     if (!j.usoTabla) {
       sumar('chapasSinTabla', j.chapas, 0);
@@ -2343,6 +2394,8 @@ function recoger(o) {
     if (premio) {
       cartelPremio(`¡${j.seguidas} chapas seguidas! +${numero(premio)}`, premio, true);
       sonidos.mision();
+      vibrar(25);
+      efectos.soltar(0xffd21e, homer.position.x, j.y + 0.9, 0.2, { n: quietud.matches ? 6 : ahorro ? 12 : 24, fuerza: 2.6, tam: 0.07, vida: 0.5, luz: true }); // aro dorado de la racha
     }
     const enPantalla = punto.copy(o.m.position).project(camara);
     volarChapa((enPantalla.x + 1) / 2 * innerWidth, (1 - enPantalla.y) / 2 * innerHeight);
@@ -2399,6 +2452,7 @@ function recoger(o) {
     const palabra = palabraDe(metas.reto.fecha), indice = metas.reto.letras;
     if (o.tipo !== palabra[indice]) return;
     efectos.soltar(0xffcf2e, x, y, z, { n: 14, fuerza: 1.5, tam: 0.12, vida: 0.6, luz: true });
+    for (const otra of objetos) if (otra.clase === 'letra') quitar(otra); // las repetidas ya no sirven
     const completa = recogerLetra(metas);
     if (completa) metas.porAbrir.push(`palabra${palabra.length}`); // la caja se abre al terminar la partida
     guardar();
@@ -2521,7 +2575,10 @@ function paso(dt) {
   const ritmo = j.soloInfinito ? velocidadSolo(j.recorrido - j.infinito, j.huidas, turbo)
     : infinito ? velocidadInfinito(j.recorrido - j.infinito, j.huidas, turbo) : velocidadReal(j.recorrido, turbo);
   j.lenta = Math.min(1, Math.max(0, (j.lenta ?? 0) + (p.monster > 0 ? dt : -dt) * 2.5)); // entra y sale sin tirón
-  const velocidad = velocidadMundo(ritmo, j.lenta);
+  // la tabla Atardecer calma el mundo (entra y sale sin tirón, y nunca por debajo de la velocidad de arranque)
+  j.calmaTabla = (j.calmaTabla ?? 1) + (factorMundoTabla(p.tabla > 0, metas.diseno) - (j.calmaTabla ?? 1)) * Math.min(1, dt * 3);
+  const mundoLento = velocidadMundo(ritmo, j.lenta);
+  const velocidad = j.calmaTabla < 0.999 ? Math.max(Math.min(mundoLento, MINIMA_LENTA), mundoLento * j.calmaTabla) : mundoLento;
   j.ritmo = ritmo;
   if (infinito) j.neon = Math.min(1, j.neon + dt * 0.5);
   if (j.capitulo > 0 && (j.capitulo -= dt) <= 0) $('capitulo').hidden = true;
@@ -2569,7 +2626,7 @@ function paso(dt) {
   if (j.jefe || (!infinito && j.recorrido >= TIRA_DESDE && j.pista >= PISTAS.length)) pelear(dt);
   sumar('puntos', j.puntos);
 
-  homer.position.x += (j.carril * ANCHO - homer.position.x) * Math.min(1, dt * SEGUIR);
+  homer.position.x += (j.carril * ANCHO - homer.position.x) * Math.min(1, dt * SEGUIR * factorGiro(p.tabla > 0, metas.diseno));
   const volando = p.empanada > 0;
   // al agarrar la empanada salta sobre ella; va montado hasta tocar el piso
   if (volando && !j.montado) { j.montado = true; j.subir = MONTAR; }
@@ -2610,6 +2667,10 @@ function paso(dt) {
       j.carril = j.antes;
       j.rebote = 0.3;
       j.cambio = j.esquive = 0;
+      if (aguantaRoce(p.tabla > 0, metas.diseno)) { // la tabla Lago desliza por el roce, sin tropezar
+        efectos.soltar(0x8ff0ff, homer.position.x, j.y + 0.3, 0.2, { n: 5, fuerza: 1.2, tam: 0.05, vida: 0.3, luz: true });
+        continue;
+      }
       if (j.tropiezo > 0) {
         homer.position.x = j.carril * ANCHO; // ya rebotado: si ahí se acaba, no queda metido en el costado
         if (golpe(o, true)) return;
@@ -2630,7 +2691,7 @@ function paso(dt) {
   if (volando) {
     j.y += (ALTURA_VUELO - j.y) * Math.min(1, dt * 4.5); // sube sin teletransportarse
     j.borde = 0;
-    j.vy = 0; j.desliz = 0; j.enSuelo = false; j.aire = SALTO * 0.5; j.deAlto = true;
+    j.vy = 0; j.desliz = 0; j.enSuelo = false; j.aire = SALTO * 0.5; j.deAlto = true; j.conSalto = false;
   } else {
     j.borde = Math.max(0, j.borde - dt);
     if (j.pideSalto > 0 && puedeSaltar(j.enSuelo, j.borde)) {
@@ -2639,11 +2700,17 @@ function paso(dt) {
       j.rodar = 0;
       j.truco = p.tabla > 0 ? sortearTruco(Math.random, { calma: quietud.matches }) : null; // truco de la tabla en este salto
       j.salto = gestoNuevo(j.salto);
-      j.vy = p.zapatos > 0 ? IMPULSO_ZAPATOS : IMPULSO; j.enSuelo = false; j.aire = 0; j.desliz = 0; j.pideSalto = 0; j.picada = j.rodada = false;
+      j.vy = p.zapatos > 0 ? IMPULSO_ZAPATOS : IMPULSO * Math.sqrt(factorSalto(p.tabla > 0, metas.diseno)); j.enSuelo = false; j.aire = 0; j.desliz = 0; j.pideSalto = 0; j.picada = j.rodada = false; j.conSalto = true;
       j.deAlto = p.zapatos > 0;
       j.aplaste = 0; j.estira = DEFORMA;
       sonidos.salto();
       llevar('saltos');
+      const regalo = chapasPorSalto(p.tabla > 0, metas.diseno); // la tabla Feria
+      if (regalo) {
+        j.chapas += regalo;
+        sonidos.chapa(j.racha);
+        efectos.soltar(azar([0xff3fb4, 0xffd21e, 0x1fa7e0]), homer.position.x, j.y + 0.6, 0.2, { n: ahorro ? 6 : 14, fuerza: 1.6, tam: 0.08, vida: 0.5, luz: true });
+      }
       (j.hechos ??= {}).metrosSinSaltar = 0;
       j.saltoTabla = p.tabla > 0;
     }
@@ -2672,7 +2739,11 @@ function paso(dt) {
         efectos.soltar(MIGA, homer.position.x, suelo + 0.2, 0, { n: ahorro ? 8 : 16, fuerza: 1.4, tam: 0.09, vida: 0.6, sube: 1 });
       }
       // un salto sobre la tabla cuenta como truco al caer (también con «reducir movimiento», sin el giro)
-      if (j.saltoTabla && p.tabla > 0 && llevar('trucos') >= 8) ganarLogro('trucos5');
+      if (j.saltoTabla && p.tabla > 0) {
+        const puntos = Math.round(TRUCO_PUNTOS * j.multiplicador * factorTruco(true, metas.diseno)); // la neón los duplica
+        cartelPremio(`¡Truco! +${numero(puntos)}`, puntos, factorTruco(true, metas.diseno) > 1);
+        if (llevar('trucos') >= 8) ganarLogro('trucos5');
+      }
       j.saltoTabla = false;
       j.y = suelo; j.vy = 0; j.enSuelo = true; j.truco = null;
       if (j.picada) { // rodada compacta: dura lo mismo que el deslizamiento y protege igual
@@ -2681,7 +2752,7 @@ function paso(dt) {
         j.desliz = DESLIZ; j.rodar = j.aterriza = 0;
       }
     } else if (j.y > suelo + 0.05) {
-      if (j.enSuelo) { j.enSuelo = false; j.aire = SALTO * 0.6; j.borde = COYOTE; } // se acabó el techo
+      if (j.enSuelo) { j.enSuelo = false; j.aire = SALTO * 0.6; j.borde = COYOTE; j.conSalto = false; } // se acabó el techo
     }
     if (!j.enSuelo) j.aire += dt;
   }
@@ -2690,9 +2761,9 @@ function paso(dt) {
     tramoSeguido('techoSeguidos', avance, 150, 'techoLargo');
     if (j.techo >= 1) { sumar('techo', Math.floor(j.techo)); j.techo %= 1; }
   }
-  const deslizaba = j.desliz > 0;
   j.desliz = restoDesliz(j.desliz, j.enSuelo, dt);
-  if (deslizaba && !(j.desliz > 0) && j.enSuelo && !j.montado) j.levanta = LEVANTA; // se incorpora sin cortes
+  if (j.deslizAntes > 0 && j.desliz <= 0 && j.enSuelo && !j.rodada && !quietud.matches) j.levanta = LEVANTA; // al terminar de deslizar se levanta y arranca
+  j.deslizAntes = j.desliz;
   if (j.enSuelo && j.y <= 1.9 && j.hechos) j.hechos.techoSeguidos = 0; // tocó la calle
   if (!volando) tramoSeguido('metrosSinSaltar', avance, 700, 'sinSaltar');
 
@@ -2701,14 +2772,14 @@ function paso(dt) {
   j.aterriza = Math.max(0, j.aterriza - dt);
   if (j.tablaAntes && !(p.tabla > 0) && j.enSuelo && !j.montado && !quietud.matches) j.bajaTabla = BAJA_TABLA;
   j.tablaAntes = p.tabla > 0;
-  for (const k of ['levanta', 'bajaEmpanada', 'subeTabla', 'bajaTabla']) j[k] = j.enSuelo ? Math.max(0, (j[k] ?? 0) - dt) : 0;
+  for (const k of ['bajaEmpanada', 'subeTabla', 'bajaTabla', 'levanta']) j[k] = j.enSuelo ? Math.max(0, (j[k] ?? 0) - dt) : 0;
   j.trastabilla = Math.max(0, j.trastabilla - dt);
   const vuelo = Math.min(1, j.aire / (p.zapatos > 0 ? SALTO * 1.4 : SALTO));
   const truco = enTabla && !j.enSuelo && !j.montado && j.truco && vuelo < 1 ? trucoTabla(j.truco, vuelo, { calma: quietud.matches }) : null;
   if (j.montado) {
     if (j.subir > 0 && !quietud.matches) { animar('empanadaSubir'); posar('empanadaSubir', 1 - j.subir / MONTAR); } // brinca, la monta y despega
     else { animar('empanada'); posar('empanada', quietud.matches ? 0 : j.ola / OLA % 1); } // «reducir movimiento»: quieto
-  } else if (j.desliz > 0) {
+  } else if (j.desliz > 0 && (j.enSuelo || enTabla)) { // en el aire, bajando de golpe, va con la pose de caída
     const gesto = enTabla ? 'tablaAgacharse' : j.rodada ? 'rodar' : 'deslizar'; // sobre la tabla se agacha en vez de deslizarse
     animar(gesto);
     posar(gesto, 1 - j.desliz / DESLIZ);
@@ -2721,8 +2792,11 @@ function paso(dt) {
     }
   } else if (!j.enSuelo) {
     // rodillas recogidas hasta pasar lo más alto y luego las piernas buscan el piso; si se acabó el techo, cae sin recogerlas
-    const cayendo = j.vy < -2 || (j.vy <= 0 && actual !== anim.saltar);
-    const gesto = j.voltea && !enTabla ? 'voltereta' : cayendo ? 'caida' : 'saltar';
+    // con un salto propio (j.conSalto) va el clip entero; si se cayó de un borde o se acabó el tiempo, la caída en bucle
+    const largo = p.zapatos > 0;
+    const entero = j.conSalto && vuelo < 1 && !j.picada;
+    const cayendo = !entero && (j.vy < -2 || (j.vy <= 0 && actual !== anim.saltar && actual !== anim.saltoCompleto && actual !== anim.saltoLargo));
+    const gesto = j.voltea && !enTabla ? 'voltereta' : entero ? (largo ? 'saltoLargo' : 'saltoCompleto') : cayendo || j.picada ? 'caida' : 'saltar';
     animar(gesto);
     if (gesto !== 'caida') posar(gesto, vuelo); // la caída corre sola, en bucle
   } else if (j.rodar > 0 && !enTabla) { animar('rodar'); posar('rodar', 1 - j.rodar / RODAR); }
@@ -2731,10 +2805,10 @@ function paso(dt) {
     animar(gesto);
     posar(gesto, 1 - j.esquive / ESQUIVE);
   } else if (j.trastabilla > 0 && !enTabla) { animar('tropezon'); posar('tropezon', 1 - j.trastabilla / TRASTABILLA); }
-  else if (j.aterriza > 0 && !enTabla) { animar('caidaCarrera'); posar('caidaCarrera', 1 - j.aterriza / ATERRIZA); }
+  else if (j.levanta > 0 && !enTabla) { animar('deslizarCarrera'); posar('deslizarCarrera', 1 - j.levanta / LEVANTA); }
+  else if (j.aterriza > 0 && !enTabla) { animar('saltoAterrizaje'); posar('saltoAterrizaje', 1 - j.aterriza / ATERRIZA); }
   else if (j.bajaEmpanada > 0 && !enTabla) { animar('empanadaBajar'); posar('empanadaBajar', 1 - j.bajaEmpanada / BAJA_EMPANADA); }
   else if (j.bajaTabla > 0 && !enTabla) { animar('tablaBajar'); posar('tablaBajar', 1 - j.bajaTabla / BAJA_TABLA); }
-  else if (j.levanta > 0 && !enTabla) { animar('levantar'); posar('levantar', 1 - j.levanta / LEVANTA); }
   else animar('correr');
   anim.correr.timeScale = zancadaDe(ritmo) * SPRINT.ritmo;
   // un paso en cada apoyo, solo con la animación de correr sobre la calle o un techo
@@ -2762,6 +2836,12 @@ function paso(dt) {
     const giro = truco ?? inclinacionTabla(1 - j.culebra / CULEBREA, j.sentido, j.reloj, { calma: quietud.matches });
     tabla.rotation.set(giro.rx, Math.PI / 2 + giro.ry, giro.rz, 'YXZ');
     tabla.position.y -= j.caeTabla;
+    // inclinada, sus puntas bajan: se sube lo justo para que no se hunda en la calle (y Homer con ella)
+    if (!truco && j.enSuelo) {
+      const sube = 0.85 * Math.abs(Math.sin(giro.rz)) + 0.48 * Math.abs(Math.sin(giro.rx));
+      tabla.position.y += sube;
+      homer.position.y += sube;
+    }
     // los pies van fijos en la tabla: Homer gira y se ladea con ella (en el truco no: la tabla gira sola)
     const sigue = truco || j.montado ? 0 : 1;
     homer.rotation.y = giro.ry * sigue;
@@ -2776,6 +2856,8 @@ function paso(dt) {
   const apertura = aperturaDe(velocidad, !j.enSuelo && !calma);
   camara.fov += (apertura - camara.fov) * Math.min(1, dt * 3);
   camara.updateProjectionMatrix();
+  const rapidez = calma || ahorro ? 0 : Math.round(Math.min(1, Math.max(0, (camara.fov - 63) / 12)) * 30) / 100; // líneas de velocidad en los bordes
+  if (rapidez !== j.lineas) { j.lineas = rapidez; $('lineas').style.opacity = rapidez; }
   // polvo al correr y al aterrizar
   j.polvo -= dt;
   if (j.enSuelo && !volando && (j.polvo <= 0 || j.aplaste > 0.17)) {
@@ -2839,6 +2921,10 @@ function paso(dt) {
       continue;
     } else if (o.clase !== 'obstaculo' && o.clase !== 'trampolin') o.m.rotation.y += dt * 3;
     if (o.clase === 'chapa' && p.iman > 0 && pos.z > -16 && pos.z < 1) o.atraida = true;
+    if (!o.atraida && p.tabla > 0) { // selva: chapas cercanas; neón URBE: letras y cajas
+      const r = o.clase === 'chapa' ? radioImanTabla(true, metas.diseno) : o.clase === 'letra' || (!volando && o.clase === 'cofre') || (o.clase === 'poder' && o.tipo === 'caja') ? radioImanLetras(true, metas.diseno) : 0;
+      if (r && pos.z > -r && pos.z < 1 && Math.abs(pos.x - homer.position.x) < r * 0.6) o.atraida = true;
+    }
     if (o.atraida) { // el desodorante las trae hasta Homer
       const meta = atraer.set(homer.position.x, j.y + 0.9, 0);
       pos.lerp(meta, Math.min(1, dt * 12));
@@ -2935,7 +3021,7 @@ function cuadro(real) {
     }
     if (j?.peso > 0) surfear();
     else if (tabla?.visible && j && j.muerto === undefined && !(j.desliz > 0) && (actual === anim.tablaSurf || actual === anim.tablaSalto)) surfTabla();
-    else if (j?.muerto === undefined && j?.enSuelo && [anim.correr, anim.deslizar, anim.rodar, anim.aterrizar, anim.tropezon, anim.carrilIzq, anim.carrilDer, anim.caidaCarrera, anim.levantar, anim.empanadaBajar].includes(actual)) pisar();
+    else if (j?.muerto === undefined && j?.enSuelo && [anim.correr, anim.deslizar, anim.rodar, anim.aterrizar, anim.saltoAterrizaje, anim.tropezon, anim.carrilIzq, anim.carrilDer, anim.caidaCarrera, anim.empanadaBajar, anim.deslizarCarrera, anim.arranque].includes(actual)) pisar();
     if (bana.visible) {
       if (j && banaSuelta) mezclarBana(dt);
       mezcladorBana?.update(j || plano !== null ? dt : dt * 0.3);
@@ -2948,7 +3034,7 @@ function cuadro(real) {
       if (prueba.clave === 'diseno') tabla.rotation.y += dt * 1.2;
       else if (prueba.clave === 'empanada') homer.rotation.y += dt * 0.8;
     }
-    mundo?.animar(dt);
+    mundo?.animar(dt, camara); // la cámara, para lo que va clavado al cielo (la silueta de la ciudad)
     mirarEsperanza(dt);
     const tiempo = j ? climaInfinito(j.recorrido, j.infinito) : { noche: PLANOS[plano]?.noche ?? 0, lluvia: 0 }; // fuera del infinito es climaEn
     if (j) tiempo.neon = j.neon;
@@ -3055,5 +3141,5 @@ cargar().then(calentar).then(() => {
 })
   .catch(e => { console.error(e); $('jugar').textContent = 'No cargaron los modelos'; });
 
-if (location.hostname === 'localhost') window.depurar = { jugar, empezar, empezarInfinito, ganar, pausar, irAlMenu, abrirTienda, abrirMisiones, abrirPerfil, abrirAlbum, abrirRecords, mover, usarTabla, usarVentaja, revivir, paso, crear, cortar: forzarCorte, estado: () => j, objetos: () => objetos, apertura,
+if (location.hostname === 'localhost') window.depurar = { jugar, empezar, empezarInfinito, ganar, pausar, irAlMenu, abrirTienda, abrirMisiones, abrirPerfil, abrirAlbum, abrirRecords, mover, usarTabla, usarVentaja, revivir, paso, crear, cortar: forzarCorte, estado: () => j, objetos: () => objetos, apertura, metas: () => metas, usarTabla, animacion: () => actual && [actual.getClip().name, +actual.time.toFixed(2), +actual.getEffectiveWeight().toFixed(2)],
   cuadro: (segundos = 1 / 60) => cuadro(segundos), camara, homer, escena, musica: estadoMusica, mundo: () => mundo, sombra: sombraHomer, sfx: sfxCargados, renderer, curva }; // cuadro: avanza juego y animaciones a mano

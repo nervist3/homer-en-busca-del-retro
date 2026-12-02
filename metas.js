@@ -23,7 +23,7 @@ export const PALABRAS = ['RETRO', 'HOMER', 'PIKS', 'GANDA', 'URBE', 'GAITA', 'CH
 // la palabra completa da una caja: cuanto más larga, más trae (letras = largo de la palabra)
 export const premioPalabra = (letras, azar = Math.random) => {
   const extra = Math.max(1, Math.floor((letras - 3) / 2)); // 4 y 5 letras: 1; 7: 2; 9: 3
-  return { chapas: 200 * letras, maltas: letras - 2, [azar() < 0.5 ? 'tablas' : 'ventajas']: extra };
+  return { chapas: 100 * letras, maltas: letras - 2, [azar() < 0.5 ? 'tablas' : 'ventajas']: extra };
 };
 const esCajaGuardada = id => Object.hasOwn(CAJAS, id) || /^palabra\d{1,2}$/.test(id);
 export const MAXIMO = 10; // multiplicador tope
@@ -48,34 +48,34 @@ const entero = (v, defecto = 0) => (Number.isFinite(Number(v)) && v !== null && 
 // diseños de la tabla 67: solo cambian la apariencia. El primero es el de siempre
 export const DISENOS = [
   { id: 'clasica', nombre: 'Globo azul', precio: 0, fondo: '#1f6fd6', borde: '#9fd0ff', tinta: '#fff' },
-  { id: 'candela', nombre: 'Candela', precio: 300, fondo: '#d8322a', borde: '#ffd21e', tinta: '#fff' },
-  { id: 'selva', nombre: 'Selva', precio: 500, fondo: '#1f8a4c', borde: '#d9f26b', tinta: '#fff' },
-  { id: 'atardecer', nombre: 'Atardecer', precio: 800, fondo: '#f2761f', borde: '#8d2f86', tinta: '#3a1040' },
-  { id: 'neon', nombre: 'Neón', precio: 1200, fondo: '#17102e', borde: '#ff3fb4', tinta: '#3dfcff' },
-  { id: 'oro', nombre: 'De oro', precio: 2500, fondo: '#f4c230', borde: '#8a5a00', tinta: '#4a2f00' },
-  { id: 'lago', nombre: 'Lago', precio: 1000, fondo: '#0f7f9c', borde: '#0a3f5c', tinta: '#fff', franjas: ['#8ff0ff', '#fff'] },
-  { id: 'feria', nombre: 'Feria', precio: 1800, fondo: '#fff7dc', borde: '#140a30', tinta: '#d8226f', franjas: ['#ff3fb4', '#ffd21e', '#1fa7e0'] },
+  { id: 'candela', nombre: 'Candela', precio: 2000, fondo: '#d8322a', borde: '#ffd21e', tinta: '#fff' },
+  { id: 'selva', nombre: 'Selva', precio: 3500, fondo: '#1f8a4c', borde: '#d9f26b', tinta: '#fff' },
+  { id: 'atardecer', nombre: 'Atardecer', precio: 5500, fondo: '#f2761f', borde: '#8d2f86', tinta: '#3a1040' },
+  { id: 'neon', nombre: 'Neón', precio: 8000, fondo: '#17102e', borde: '#ff3fb4', tinta: '#3dfcff' },
+  { id: 'oro', nombre: 'De oro', precio: 16000, fondo: '#f4c230', borde: '#8a5a00', tinta: '#4a2f00' },
+  { id: 'lago', nombre: 'Lago', precio: 7000, fondo: '#0f7f9c', borde: '#0a3f5c', tinta: '#fff', franjas: ['#8ff0ff', '#fff'] },
+  { id: 'feria', nombre: 'Feria', precio: 12000, fondo: '#fff7dc', borde: '#140a30', tinta: '#d8226f', franjas: ['#ff3fb4', '#ffd21e', '#1fa7e0'] },
   // versión 99: con relieve (piezas.js: tablaDiseno); solo cambian cómo se ve
-  { id: 'patacon', nombre: 'Patacón', precio: 1500, fondo: '#dca834', borde: '#8a5a12', tinta: '#3d2400' },
-  { id: 'neonUrbe', nombre: 'Neón URBE', precio: 2200, fondo: '#0b0f2a', borde: '#3dfcff', tinta: '#ff3fb4' },
-  { id: 'pirata', nombre: 'Pirata', precio: 3000, fondo: '#2b1a12', borde: '#d8a32a', tinta: '#f4efe2' },
-  { id: 'empanadaTurbo', nombre: 'Empanada turbo', precio: 3500, fondo: '#e9a83c', borde: '#c0392b', tinta: '#4a1500' },
+  { id: 'patacon', nombre: 'Patacón', precio: 10000, fondo: '#dca834', borde: '#8a5a12', tinta: '#3d2400' },
+  { id: 'neonUrbe', nombre: 'Neón URBE', precio: 15000, fondo: '#0b0f2a', borde: '#3dfcff', tinta: '#ff3fb4' },
+  { id: 'pirata', nombre: 'Pirata', precio: 22000, fondo: '#2b1a12', borde: '#d8a32a', tinta: '#f4efe2' },
+  { id: 'empanadaTurbo', nombre: 'Empanada turbo', precio: 25000, fondo: '#e9a83c', borde: '#c0392b', tinta: '#4a1500' },
 ];
 // estela que deja Homer al correr (versión 84): solo luces. La primera no deja nada
 export const ESTELAS = [
   { id: 'ninguna', nombre: 'Sin estela', precio: 0, colores: null },
-  { id: 'candela', nombre: 'Candela', precio: 600, colores: ['#ff2a00', '#ff9a00'] },
-  { id: 'lago', nombre: 'Agua del lago', precio: 900, colores: ['#00c8ff', '#8ff0ff'] },
-  { id: 'feria', nombre: 'Feria', precio: 1600, colores: ['#ff1fb4', '#ffd000', '#00d0ff', '#39ff14'] },
-  { id: 'oro', nombre: 'Chorro de oro', precio: 3500, colores: ['#ffc400', '#fff2a0'] },
+  { id: 'candela', nombre: 'Candela', precio: 4000, colores: ['#ff2a00', '#ff9a00'] },
+  { id: 'lago', nombre: 'Agua del lago', precio: 6000, colores: ['#00c8ff', '#8ff0ff'] },
+  { id: 'feria', nombre: 'Feria', precio: 10000, colores: ['#ff1fb4', '#ffd000', '#00d0ff', '#39ff14'] },
+  { id: 'oro', nombre: 'Chorro de oro', precio: 22000, colores: ['#ffc400', '#fff2a0'] },
 ];
 // apariencias de la empanada voladora (versión 31): tiñen el mismo modelo. tinte null = la de siempre; brillo = luz propia
 export const EMPANADAS = [
   { id: 'clasica', nombre: 'Dorada de siempre', precio: 0, tinte: null },
-  { id: 'chamuscada', nombre: 'Chamuscada', precio: 400, tinte: '#7a4a2a' },
-  { id: 'queso', nombre: 'Queso amarillo', precio: 700, tinte: '#ffe34d' },
-  { id: 'neon', nombre: 'Neón', precio: 1500, tinte: '#ff6fd0', brillo: '#7a0f55' },
-  { id: 'oro', nombre: 'De oro', precio: 3000, tinte: '#ffcf3a', brillo: '#5a3a00' },
+  { id: 'chamuscada', nombre: 'Chamuscada', precio: 2500, tinte: '#7a4a2a' },
+  { id: 'queso', nombre: 'Queso amarillo', precio: 4500, tinte: '#ffe34d' },
+  { id: 'neon', nombre: 'Neón', precio: 9000, tinte: '#ff6fd0', brillo: '#7a0f55' },
+  { id: 'oro', nombre: 'De oro', precio: 18000, tinte: '#ffcf3a', brillo: '#5a3a00' },
 ];
 const compradas = (lista, guardadas) => lista.filter(d => !d.precio || (Array.isArray(guardadas) && guardadas.includes(d.id))).map(d => d.id);
 

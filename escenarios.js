@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { B, C, E, pieza } from './piezas.js';
-import { cielo, luzFarol } from './graficos.js';
+import { cielo, luzFarol, CURVA, curvaLado } from './graficos.js';
 import { modelo } from './modelos3d.js';
 import { poblar, crearTunel, AGUA } from './vida.js';
 import { calleDe } from './logica.js';
@@ -90,7 +90,7 @@ const palmera = () => pieza('palmera', () => [
   C(0x6fae45, 0.16, 0.2, 0.5, 0, 3.3, 0, 6),
 ]);
 const arbolito = () => modelo('arbol', { alto: 2.4 }); // bajo: no tapa las fachadas
-// poste de luz con el brazo hacia la pista, foco encendido, halo y charco de luz en el piso
+// poste de luz con el brazo hacia la pista, foco encendido exactamente en la cabeza de la lámpara y charco de luz debajo
 const farol = (lado, alto, alPie = false) => {
   const m = modelo('farol', { alto, giro: [0, -lado * PI / 2, 0] });
   if (alPie) {
@@ -100,13 +100,13 @@ const farol = (lado, alto, alPie = false) => {
       for (let i = 0; i < v.count; i++) if (v.getY(i) < 0.15) { min = Math.min(min, v.getX(i)); max = Math.max(max, v.getX(i)); }
       p.position.x = -(min + max) / 2;
     }
-    return grupo(m, haloFarol(`puente${lado}`, -lado * 1.05, alto - 0.32, -lado * 1.45, -0.26, 1.9, 4.4));
+    return grupo(m, haloFarol(`puente${lado}`, -lado * 1.85, 4.35, -lado * 1.85, -0.26, 1.9, 4.4));
   }
-  return grupo(m, haloFarol(`urbe${lado}`, -lado * 0.65, alto - 0.25, -lado * 1.3, 0.04, 1.75, 4.4));
+  return grupo(m, haloFarol(`urbe${lado}`, -lado * 0.84, 3.68, -lado * 0.84, 0.04, 1.75, 4.4));
 };
 const farolNegro = (pisoY = 0.04) => grupo(
   modelo('farolillo', { alto: 3.7 }),
-  haloFarol(`negro${pisoY}`, 0, 3.35, 0, pisoY, 1.65, 3.8),
+  haloFarol(`negro${pisoY}`, 0, 3.46, 0, pisoY, 1.65, 3.8),
 );
 
 // ---------- URBE ----------
@@ -176,46 +176,79 @@ const barrera = () => pieza('barrera', () => LADOS.flatMap(s => [
   ...[-2, 0, 2].map(z => B(0x7f8790, 0.07, 0.36, 0.07, s * 4.1, 0.46, z)),
   B(SOMBRA, 0.9, 0.9, 6, s * 4.1, -0.55),
 ]));
-// espuma suave al ras del agua alrededor de zapatas del puente y del peaje (1 textura compartida, oculta en modo ahorro)
+// espuma suave al ras del agua alrededor de pilares y zapatas del puente y del peaje (1 textura compartida, oculta en modo ahorro)
 let matEspumaZapata;
 function espumaZapata(xs, ancho, largo) {
   if (!matEspumaZapata) {
     const mapa = lienzo(128, 128, c => {
-      const g = c.createRadialGradient(64, 64, 24, 64, 64, 62);
-      g.addColorStop(0, 'rgba(225, 250, 255, 0)');
-      g.addColorStop(0.42, 'rgba(225, 250, 255, 0.52)');
-      g.addColorStop(0.72, 'rgba(175, 236, 248, 0.2)');
+      const g = c.createRadialGradient(64, 64, 22, 64, 64, 62);
+      g.addColorStop(0, 'rgba(235, 252, 255, 0)');
+      g.addColorStop(0.38, 'rgba(235, 252, 255, 0.72)');
+      g.addColorStop(0.68, 'rgba(180, 240, 250, 0.28)');
       g.addColorStop(1, 'rgba(160, 230, 245, 0)');
       c.fillStyle = g;
       c.fillRect(0, 0, 128, 128);
     });
     matEspumaZapata = new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false });
   }
-  const geo = mergeGeometries(xs.map(x => new THREE.PlaneGeometry(ancho, largo).rotateX(-PI / 2).translate(x, AGUA + 0.025, 0)));
+  const geo = mergeGeometries(xs.map(x => new THREE.PlaneGeometry(ancho, largo).rotateX(-PI / 2).translate(x, AGUA + 0.03, 0)));
   const m = new THREE.Mesh(geo, matEspumaZapata);
   m.userData.enAhorro = false;
   return m;
 }
+// sombra oscura y suave del tablero del puente proyectada sobre el lago (1 malla, también en modo ahorro)
+function sombraTablero() {
+  const mapa = lienzo(128, 16, c => {
+    const g = c.createLinearGradient(0, 0, 128, 0);
+    g.addColorStop(0, 'rgba(5, 22, 36, 0)');
+    g.addColorStop(0.24, 'rgba(5, 22, 36, 0.42)');
+    g.addColorStop(0.5, 'rgba(4, 18, 30, 0.56)');
+    g.addColorStop(0.76, 'rgba(5, 22, 36, 0.42)');
+    g.addColorStop(1, 'rgba(5, 22, 36, 0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 16);
+  });
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 200).rotateX(-PI / 2),
+    new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false })
+  );
+  m.position.set(0, AGUA + 0.02, -55);
+  return m;
+}
+// el lago tiene fondo (a FONDO_LAGO bajo la calle): todo lo que está sobre el agua se apoya en pilares hasta él.
+// Desde debajo del agua, con la cámara libre, no queda nada colgando
+const FONDO_LAGO = 16, FONDO_LAGO_ALTO = FONDO_LAGO - 0.6;
+// pilares bajo el tablero, de lado a lado de la calzada, hasta el fondo, con zapata y espuma en el agua
+const pilaTablero = () => grupo(
+  pieza('pilaTablero', () => [
+    B(SOMBRA, 7.6, 0.7, 3.2, 0, -0.95),
+    ...LADOS.flatMap(s => [
+      B(CONCRETO, 1.5, FONDO_LAGO_ALTO, 2.6, s * 2.5, -(FONDO_LAGO_ALTO / 2 + 0.6)),
+      B(SOMBRA, 2.1, 0.9, 3.2, s * 2.5, AGUA + 0.05),
+    ]),
+  ]),
+  espumaZapata(LADOS.map(s => s * 2.5), 4.8, 6.0),
+);
 // torre: dos patas inclinadas, vigas arriba, tirantes hacia la pista y zapatas hundidas en el lago
 // torres y peaje en 3D (modelos/v2/preparar_puente.py); los tirantes y las bases en el agua siguen siendo de código
 const tirantes = () => pieza('torreTirantes', () => LADOS.flatMap(s => [
-  B(SOMBRA, 3.6, 2.0, 8.6, s * 6.55, AGUA - 0.55),          // zapata hundida bien dentro del lago (cubre ambas patas)
-  B(CONCRETO, 3.0, 0.35, 7.8, s * 6.55, AGUA + 0.55),       // coronamiento de concreto sobre el agua
+  B(SOMBRA, 3.6, FONDO_LAGO_ALTO, 8.6, s * 6.55, -(FONDO_LAGO_ALTO / 2 + 0.6)), // pilar que baja desde el pie de la torre hasta el fondo del lago
+  B(CONCRETO, 4.1, 0.55, 9.1, s * 6.55, AGUA + 0.35),       // coronamiento de concreto visible al ras del agua
   B(SOMBRA, 2.8, 0.9, 6.4, s * 4.9, -0.55),                 // viga que une la torre al tablero del puente sin hueco
   ...[7, 11, 15].flatMap(l => LADOS.map(t => B(0x6d737b, 0.09, 0.09, Math.hypot(l, 12.4), s * 4.15, 6.5, t * l / 2, [t * Math.atan2(12.4, l), 0, 0]))),
 ]));
 const torre = () => {
   const pilones = modelo('torre_puente');
   pilones.position.y = -4.6; // los pilones nacen en el lago
-  return grupo(pilones, tirantes(), espumaZapata(LADOS.map(s => s * 6.55), 5.6, 10.8));
+  return grupo(pilones, tirantes(), espumaZapata(LADOS.map(s => s * 6.55), 7.0, 12.8));
 };
 function peaje() {
   const modeloPeaje = modelo('peaje_puente');
   modeloPeaje.position.y = -0.02; // asentado sin rendija sobre la calzada y las plataformas laterales
   const basePeaje = pieza('basePeaje', () => LADOS.flatMap(s => [
     B(CONCRETO, 2.45, 0.78, 6.3, s * 5.25, -0.37),          // plataforma lateral unida al tablero bajo las casetas
-    B(SOMBRA, 1.9, 1.9, 5.4, s * 5.35, AGUA - 0.15),        // pilar que baja desde la caseta hasta el agua
-    B(SOMBRA, 2.7, 1.4, 6.6, s * 5.35, AGUA - 0.45),        // zapata ancha sumergida en el lago
+    B(SOMBRA, 1.9, FONDO_LAGO_ALTO, 5.4, s * 5.35, -(FONDO_LAGO_ALTO / 2 + 0.6)), // pilar que baja desde la caseta hasta el fondo del lago
+    B(SOMBRA, 2.7, 1.4, 6.6, s * 5.35, AGUA - 0.45),        // zapata ancha a la altura del agua
   ]));
   const marco = pieza('marcoPeaje', () => [
     B(0x1b3352, 11.0, 1.48, 0.32, 0, 9.4, 2.08),
@@ -226,7 +259,7 @@ function peaje() {
   const lucesPeaje = pieza('lucesPeaje', () => [-3.4, 0, 3.4].map(x => B(0xffe9b5, 0.55, 0.12, 0.18, x, 10.05, 2.34)), materialLuz);
   const nombre = letrero('PUENTE GRAL. EN JEFE RAFAEL URDANETA', 10.4, 1.05, { fondo: '#f4f0e4', color: '#14202e', tam: 0.55 });
   nombre.position.set(0, 9.4, 2.27);
-  return grupo(modeloPeaje, basePeaje, espumaZapata(LADOS.map(s => s * 5.35), 4.4, 8.4), marco, lucesPeaje, nombre);
+  return grupo(modeloPeaje, basePeaje, espumaZapata(LADOS.map(s => s * 5.35), 5.6, 10.2), marco, lucesPeaje, nombre);
 }
 // islas del Lago de Maracaibo (modelos de Meshy sobre su banco de arena) con un aro suave de espuma
 const ISLAS = ['isla_palafito', 'isla_faro', 'isla_casas'];
@@ -235,17 +268,17 @@ const espumaIsla = () => {
   if (!matEspumaIsla) {
     const mapa = lienzo(128, 128, c => {
       const g = c.createRadialGradient(64, 64, 34, 64, 64, 62);
-      g.addColorStop(0, 'rgba(215, 248, 255, 0)');
-      g.addColorStop(0.32, 'rgba(225, 250, 255, 0.52)');
-      g.addColorStop(0.62, 'rgba(175, 236, 248, 0.22)');
+      g.addColorStop(0, 'rgba(225, 250, 255, 0)');
+      g.addColorStop(0.34, 'rgba(235, 252, 255, 0.68)');
+      g.addColorStop(0.65, 'rgba(180, 240, 250, 0.28)');
       g.addColorStop(1, 'rgba(160, 230, 245, 0)');
       c.fillStyle = g;
       c.fillRect(0, 0, 128, 128);
     });
     matEspumaIsla = new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false });
   }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 13.2).rotateX(-PI / 2), matEspumaIsla);
-  m.position.y = 0.025;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(13.8, 13.8).rotateX(-PI / 2), matEspumaIsla);
+  m.position.y = 0.03;
   m.userData.enAhorro = false;
   return m;
 };
@@ -441,7 +474,7 @@ function haloFarol(clave, fx, fy, px, py, tamHalo, tamPiso) {
     materialHalo.onBeforeCompile = s => {
       s.uniforms.luzFarol = luzFarol;
       s.fragmentShader = `uniform float luzFarol;\n${s.fragmentShader}`
-        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= luzFarol * 1.55;');
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= luzFarol * 1.15;');
     };
     materialHalo.customProgramCacheKey = () => 'haloFarolV1';
   }
@@ -484,17 +517,19 @@ function siluetaMaracaibo() {
       circulo(c, '#6b94ae', x - 3, py + 2, 3.2);
       circulo(c, '#6b94ae', x + 5, py + 2, 3.2);
     }
-    // velo suave abajo para fundir la base con el agua y la niebla
-    const velo = c.createLinearGradient(0, 106, 0, 128);
-    velo.addColorStop(0, 'rgba(196, 228, 244, 0)');
-    velo.addColorStop(1, 'rgba(214, 238, 247, 0.85)');
-    c.fillStyle = velo; c.fillRect(0, 106, 512, 22);
+    // velo suave abajo para fundir la base con el horizonte sin borde recortado
+    const velo = c.createLinearGradient(0, 102, 0, 128);
+    velo.addColorStop(0, 'rgba(214, 238, 247, 0)');
+    velo.addColorStop(0.7, 'rgba(214, 238, 247, 0.55)');
+    velo.addColorStop(1, 'rgba(214, 238, 247, 0)');
+    c.fillStyle = velo; c.fillRect(0, 102, 512, 26);
   });
   const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 22),
-    new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false })
+    new THREE.PlaneGeometry(260, 26),
+    new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false, fog: false })
   );
-  m.position.set(0, AGUA + 9.5, -88);
+  m.position.set(0, -7.5, -88);
+  m.frustumCulled = false;
   return m;
 }
 
@@ -517,6 +552,7 @@ function resplandorUrbe() {
     new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
   );
   m.position.set(0, 7.5, -90);
+  m.frustumCulled = false;
   m.userData.enAhorro = false;
   return m;
 }
@@ -604,6 +640,7 @@ export function crearEscenarios(escena) {
   // piso que "corre": se desplaza el dibujo, no la malla. De fábrica cubre de z = FONDO a z = FRENTE
   const FRENTE = 15, FONDO = -125;
   const corren = [];
+  const horizontes = []; // silueta y resplandor lejanos: compensan la curvatura del mundo para quedarse quietos en el cielo
   const aguaTiempo = { value: 0 };
   const aguaAvance = { value: 0 };
   function lago(g, ancho, largo, y, baldosa) {
@@ -661,7 +698,14 @@ export function crearEscenarios(escena) {
   const temas = [
     { cielo: ['#2b7fd0', '#7cc3ee', '#d6eef7'], nube: '#ffffffe6', armar(g) {
       lago(g, 240, 200, AGUA, 56);
-      g.add(siluetaMaracaibo());
+      g.add(sombraTablero());
+      const fondo = new THREE.Mesh(new THREE.PlaneGeometry(240, 240).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x174f63 }));
+      fondo.position.set(0, -FONDO_LAGO, -60);
+      g.add(fondo); // solo se ve desde debajo del agua
+      for (const i of reparto(5)) poner(g, pilaTablero(), 0, 6 - i * 28);
+      const ciudad = siluetaMaracaibo();
+      horizontes.push({ m: ciudad, baseY: ciudad.position.y, z: ciudad.position.z });
+      g.add(ciudad);
       piso(g, 'asfalto', 7.8, 140, 0, 7.8);
       for (const i of reparto(20)) poner(g, barrera(), 0, 8 - i * 6);
       for (const i of reparto(3)) poner(g, torre(), 0, -22 - i * 40);
@@ -725,7 +769,9 @@ export function crearEscenarios(escena) {
     } },
     // URBE de noche: el mismo campus con ventanas encendidas, faroles con halo, letreros de neón y cielo estrellado
     { cielo: ['#050818', '#141c4a', '#262c66'], noche: true, armar(g) {
-      g.add(resplandorUrbe());
+      const brilloUrbe = resplandorUrbe();
+      horizontes.push({ m: brilloUrbe, baseY: brilloUrbe.position.y, z: brilloUrbe.position.z });
+      g.add(brilloUrbe);
       piso(g, 'plazaUrbe', 120, 200, -0.06, 9);
       piso(g, 'baldosas', 7.4, 140, 0, 7.4);
       for (const i of reparto(12)) for (const s of LADOS) {
@@ -857,8 +903,8 @@ export function crearEscenarios(escena) {
     },
     // el cielo se corre con las curvas
     girar(d) { girado = (girado + d) % 1; },
-    // lo que se mueve aunque Homer esté quieto
-    animar(dt) {
+    // lo que se mueve aunque Homer esté quieto (camara: para mantener estables la silueta y el resplandor lejanos)
+    animar(dt, camara) {
       reloj += dt;
       aletear(reloj);
       for (const { m, largo, marcha } of moviles) {
@@ -866,6 +912,13 @@ export function crearEscenarios(escena) {
         m.position.z += marcha * dt;
         if (m.position.z > 14) m.position.z -= largo;
         else if (m.position.z < 14 - largo) m.position.z += largo;
+      }
+      if (camara) {
+        for (const h of horizontes) {
+          const lejos = Math.max(0, (camara.position.z - h.z) - 7);
+          h.m.position.x = camara.position.x - curvaLado.value.x * lejos * lejos;
+          h.m.position.y = h.baseY + CURVA * lejos * lejos;
+        }
       }
       if (escena.background?.offset) escena.background.offset.x = (reloj * 0.004 + girado + 1) % 1;
       if (!quietud.matches) aguaTiempo.value += dt;

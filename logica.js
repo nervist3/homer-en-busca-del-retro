@@ -10,8 +10,8 @@ export const velocidadMundo = (velocidad, lento) => (lento > 0 ? Math.max(Math.m
 export const DURACION = { monster: 8, empanada: 8, verity: 20, iman: 10, doble: 10, zapatos: 10 };
 export const FICHAS_JEFE = 5; // caritas que hay que recoger para atrapar a Bana al final
 export const DURA_TABLA = 20;
-export const PRECIO_TABLA = 150;
-export const PRECIO_VENTAJA = 300;
+export const PRECIO_TABLA = 600;
+export const PRECIO_VENTAJA = 1000;
 export const VENTAJA = 8;     // segundos volando a toda velocidad al empezar
 export const ALTURA_TRAMPOLIN = 4.6;
 
@@ -23,14 +23,16 @@ const meseta = (x, entra, sale, borde = 80) => Math.max(0, Math.min(1, (x - entr
 export const NOCHE_FIJA = (NIVELES.length - 1) * METROS_POR_NIVEL;
 export function climaEn(metros) {
   const x = metros % CICLO, rayos = meseta(x, 750, 1250, 120);
-  return { lluvia: meseta(x, 280, 560), noche: Math.max(rayos, Math.min(1, Math.max(0, (metros - NOCHE_FIJA) / 120))), rayos };
+  const pico = (centro, ancho) => Math.max(0, 1 - Math.abs(x - centro) / ancho);
+  // ocaso: la luz se pone naranja un rato antes de oscurecer y otro rato al amanecer
+  return { lluvia: meseta(x, 280, 560), noche: Math.max(rayos, Math.min(1, Math.max(0, (metros - NOCHE_FIJA) / 120))), rayos, ocaso: Math.max(pico(760, 140), pico(1240, 140)) };
 }
 
 // fuegos artificiales de la feria: en el Paseo y en URBE de noche, y siempre al atrapar a Bana
 export const hayFuegos = (nivel, { ahorro, calma }) => !ahorro && !calma && (nivel === 2 || nivel === NIVELES.length);
 
 // Tienda: cada mejora alarga un poder; el precio sube con cada nivel comprado
-export const PRECIOS = [100, 250, 500, 900, 1500];
+export const PRECIOS = [400, 1000, 2200, 4500, 9000];
 export const MEJORAS = {
   monster: { nombre: 'Monster', detalle: 'El mundo va en cámara lenta', extra: 2 },
   empanada: { nombre: 'Empanada de caraota', detalle: 'Vuelas surfeando sobre ella', extra: 2 },

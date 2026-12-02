@@ -233,12 +233,12 @@ for (const [a, b] of [[4, 5], [5, 7], [7, 9]]) {
   const x = premioPalabra(a, () => 0), y = premioPalabra(b, () => 0);
   assert.ok(y.chapas > x.chapas && y.maltas >= x.maltas && (y.tablas ?? 0) >= (x.tablas ?? 0), `${a} vs ${b}`);
 }
-assert.deepEqual(premioPalabra(4, () => 0), { chapas: 800, maltas: 2, tablas: 1 });
-assert.deepEqual(premioPalabra(9, () => 0.9), { chapas: 1800, maltas: 7, ventajas: 3 });
+assert.deepEqual(premioPalabra(4, () => 0), { chapas: 400, maltas: 2, tablas: 1 });
+assert.deepEqual(premioPalabra(9, () => 0.9), { chapas: 900, maltas: 7, ventajas: 3 });
 const pal = leerMetas(JSON.stringify({ porAbrir: ['palabra9', 'palabra', 'palabra123', 'malta'], maltas: 1, tablas: 0, ventajas: 0 }), hoy);
 assert.deepEqual(pal.porAbrir, ['palabra9', 'malta']);
 const salio = abrirPendiente(pal, () => 0);
-assert.deepEqual([salio.tipo, salio.chapas, pal.maltas, pal.tablas, pal.ventajas], ['palabra9', 1800, 8, 3, 0]);
-assert.match(salio.texto, /1\.?800 chapas · 7 Maltas · 3 tablas/);
+assert.deepEqual([salio.tipo, salio.chapas, pal.maltas, pal.tablas, pal.ventajas], ['palabra9', 900, 8, 3, 0]);
+assert.match(salio.texto, /900 chapas · 7 Maltas · 3 tablas/);
 
 console.log('metas: todo bien');
