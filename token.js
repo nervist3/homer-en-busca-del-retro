@@ -6,8 +6,14 @@ import { modelo } from './modelos3d.js';
 import { glitch } from './infinito.js';
 
 let hecho;
-export function tokenPirata() {
-  if (hecho) return hecho;
+export const tokenPirata = () => (hecho ??= armar());
+// el del horizonte del infinito: otro igual, que la niebla no tapa (nunca se alcanza)
+export function tokenEsperanza() {
+  const m = armar();
+  m.traverse(o => { if (o.material) { o.material.fog = false; o.frustumCulled = false; } });
+  return m;
+}
+function armar() {
   const cuerpo = modelo('token', { alto: 1.25, centrado: true });
   // su propio color también brilla, para que el latido se note de día y de noche
   const mapa = cuerpo.material.map;
@@ -26,9 +32,9 @@ export function tokenPirata() {
   luz.colorSpace = THREE.SRGBColorSpace;
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: luz, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   halo.position.z = -0.4; // detrás y quieto: no gira
-  hecho = new THREE.Group().add(gira, halo);
-  Object.assign(hecho.userData, { gira, cian, magenta, halo, oro, aro, t: 0, g: {} });
-  return hecho;
+  const todo = new THREE.Group().add(gira, halo);
+  Object.assign(todo.userData, { gira, cian, magenta, halo, oro, aro, t: 0, g: {} });
+  return todo;
 }
 
 // cada cuadro: se balancea (el reverso es liso: no da la vuelta), late y de vez en cuando se rompe en colores. En ahorro sin halo ni copias de color;

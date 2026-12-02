@@ -9,12 +9,20 @@ uniform vec2 texel;
 uniform float velocidad, verity, golpe, tiempo;
 varying vec2 vUv;
 
-// lo que brilla, tomado de versiones pequeñas de la imagen (los mipmaps ya vienen borrosos)
+// lo que brilla (solo luces reales, faroles, neones, ventanas y faros por encima del cielo),
+// tomado de versiones pequeñas de la imagen (los mipmaps ya vienen borrosos)
 vec3 brillo(float nivel) {
-  vec2 o = texel * exp2(nivel) * 0.75;
+  vec2 o = texel * exp2(nivel) * 0.85;
   vec3 s = textureLod(mapa, vUv + vec2(o.x, o.y), nivel).rgb + textureLod(mapa, vUv + vec2(-o.x, o.y), nivel).rgb
          + textureLod(mapa, vUv + vec2(o.x, -o.y), nivel).rgb + textureLod(mapa, vUv - o, nivel).rgb;
-  return max(s * 0.25 - 0.62, 0.0);
+  vec3 prom = s * 0.25;
+  float lum = dot(prom, vec3(0.2126, 0.7152, 0.0722));
+  float umbral = 0.94;
+  float suave = 0.12;
+  float exceso = max(lum - umbral + suave, 0.0);
+  float peso = (exceso * exceso) / (4.0 * suave + 0.0001);
+  float aporte = max(lum - umbral, min(peso, max(lum - umbral + suave, 0.0)));
+  return prom * (aporte / max(lum, 0.001));
 }
 
 void main() {
@@ -30,7 +38,7 @@ void main() {
     for (int i = 1; i <= 5; i++) suma += textureLod(mapa, vUv - d * float(i) * 0.013 * velocidad * borde, 0.0).rgb;
     c = mix(c, suma / 6.0, borde);
   }
-  c += (brillo(2.0) * 0.45 + brillo(4.0) * 0.4 + brillo(6.0) * 0.3);
+  c += (brillo(2.0) * 0.62 + brillo(4.0) * 0.55 + brillo(6.0) * 0.42);
 
   float luz = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(luz), c, 1.16 - golpe * 0.9), 0.0);           // saturación

@@ -5,7 +5,7 @@ import { prestado } from './tienda3d.js';
 export const TOQUES = 3;
 const TAM = 640; // píxeles del dibujo de la caja
 const ESPERA_TOQUE = 0.22, ESPERA_SEGUIR = 0.9; // segundos: que un doble toque no se lleve dos pasos
-const COLORES = { malta: '#6f9bff', dorada: '#ffc21e', diamante: '#5ff2ff' };
+const COLORES = { malta: '#6f9bff', dorada: '#ffc21e', diamante: '#5ff2ff', palabra: '#ff3fb4' };
 const rebote = t => (t >= 1 ? 1 : 1 - Math.abs(Math.cos(t * Math.PI * 2.5)) * (1 - t) ** 2); // cae y rebota
 
 // capa: el botón de pantalla completa con .titulo, .rayos, dos canvas (.caja y .chispas), .premio y .pista
@@ -36,7 +36,7 @@ export function crearApertura(capa, { modelo, nombre, abrir, pendientes, sonar, 
     tapa.rotation.set(0, 0, 0);
     escena.add(caja);
     toques = 0; estado = 'espera'; t = 0; sacude = 0; salto = 0; chispas = [];
-    capa.style.setProperty('--color', COLORES[tipo]);
+    capa.style.setProperty('--color', COLORES[tipo.replace(/\d+$/, '')]);
     capa.dataset.estado = estado;
     pieza('.titulo').textContent = nombre(tipo);
     premio.textContent = '';
@@ -55,7 +55,7 @@ export function crearApertura(capa, { modelo, nombre, abrir, pendientes, sonar, 
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = (0.35 + Math.random()) * fuerza;
       chispas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - fuerza * 0.5, vida: 0.6 + Math.random() * 0.9, edad: 0,
-        r: (estrella ? 9 : 3) + Math.random() * (estrella ? 12 : 6), color: Math.random() < 0.35 ? '#fff' : COLORES[tipo], estrella });
+        r: (estrella ? 9 : 3) + Math.random() * (estrella ? 12 : 6), color: Math.random() < 0.35 ? '#fff' : COLORES[tipo.replace(/\d+$/, '')], estrella });
     }
   }
   function tocar() {
@@ -71,8 +71,9 @@ export function crearApertura(capa, { modelo, nombre, abrir, pendientes, sonar, 
       const salio = abrir();
       estado = capa.dataset.estado = 'abierta';
       sonar('revienta', tipo);
-      premio.textContent = `+${salio.n} ${salio.n === 1 ? 'Malta' : 'Maltas'}`;
-      const extra = tipo === 'diamante' ? 2.2 : tipo === 'dorada' ? 1.5 : 1;
+      premio.textContent = salio.texto ?? `+${salio.n} ${salio.n === 1 ? 'Malta' : 'Maltas'}`;
+      premio.classList.toggle('largo', premio.textContent.length > 14);
+      const extra = tipo === 'diamante' ? 2.2 : tipo === 'dorada' || tipo.startsWith('palabra') ? 1.5 : 1;
       soltar(Math.round(70 * extra), 620);
       soltar(Math.round(10 * extra), 380, true);
       confeti(Math.round(60 * extra));

@@ -117,3 +117,11 @@ for (let i = 0; i < 20; i++) {
 }
 assert.ok(introToken(INTRO_TOKEN * 0.95, true).z < -45);
 console.log('infinito: todo bien');
+
+// el infinito del menú arranca a velocidad normal, nunca baja y respeta el tope
+const { velocidadSolo, VEL_MAX: TOPE_SOLO } = await import('./infinito.js');
+const { velocidadDe: deHistoria } = await import('./logica.js');
+assert.equal(velocidadSolo(0), deHistoria(0));
+for (let m = 100, antes = velocidadSolo(0); m < 20000; m += 100) { const v = velocidadSolo(m); assert.ok(v >= antes - 1e-9 && v <= TOPE_SOLO, `${m}`); antes = v; }
+assert.equal(velocidadSolo(1e6), TOPE_SOLO);
+console.log('infinito del menú: bien');

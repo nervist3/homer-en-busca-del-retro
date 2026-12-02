@@ -19,7 +19,13 @@ export const MISIONES = [
   { id: 'infinitoMetros', base: 400, texto: n => `Corre ${n} metros en una partida del Modo Infinito`, unaPartida: true },
 ];
 const DE_ANTES = 6; // misiones que había hasta la versión 78
-export const PALABRAS = ['RETRO', 'HOMER', 'PIKS', 'GANDA', 'URBE'];
+export const PALABRAS = ['RETRO', 'HOMER', 'PIKS', 'GANDA', 'URBE', 'GAITA', 'CHINITA', 'PATACON', 'EMPANADA', 'MARACAIBO'];
+// la palabra completa da una caja: cuanto más larga, más trae (letras = largo de la palabra)
+export const premioPalabra = (letras, azar = Math.random) => {
+  const extra = Math.max(1, Math.floor((letras - 3) / 2)); // 4 y 5 letras: 1; 7: 2; 9: 3
+  return { chapas: 200 * letras, maltas: letras - 2, [azar() < 0.5 ? 'tablas' : 'ventajas']: extra };
+};
+const esCajaGuardada = id => Object.hasOwn(CAJAS, id) || /^palabra\d{1,2}$/.test(id);
 export const MAXIMO = 10; // multiplicador tope
 export const TABLAS_DE_REGALO = 3;
 
@@ -140,7 +146,7 @@ export function leerMetas(texto, hoy = fechaDe()) {
     estela: estelas.includes(g?.estela) ? g.estela : ESTELAS[0].id,
     cajas: Object.fromEntries(Object.keys(CAJAS).map(id => [id, entero(g?.cajas?.[id])])),
     // agarradas en carrera y todavía sin abrir
-    porAbrir: (Array.isArray(g?.porAbrir) ? g.porAbrir : []).filter(id => Object.hasOwn(CAJAS, id)),
+    porAbrir: (Array.isArray(g?.porAbrir) ? g.porAbrir : []).filter(esCajaGuardada),
   };
 }
 // Suma avance a las misiones. Devuelve los textos recién cumplidos y si se completó el grupo.
@@ -192,7 +198,14 @@ export function sorteoCaja(azar = Math.random) {
 // abre la caja guardada más vieja: { tipo, n }, o null si no queda ninguna
 export function abrirPendiente(metas, azar = Math.random) {
   const tipo = metas.porAbrir.shift();
-  return tipo ? { tipo, n: recogerCaja(metas, tipo, azar) } : null;
+  if (!tipo) return null;
+  if (!tipo.startsWith('palabra')) return { tipo, n: recogerCaja(metas, tipo, azar) };
+  const p = premioPalabra(Number(tipo.slice(7)), azar);
+  metas.maltas += p.maltas;
+  metas.tablas += p.tablas ?? 0;
+  metas.ventajas += p.ventajas ?? 0;
+  const partes = [`${p.chapas.toLocaleString('es')} chapas`, `${p.maltas} Maltas`, p.tablas && `${p.tablas} ${p.tablas === 1 ? 'tabla' : 'tablas'}`, p.ventajas && `${p.ventajas} ${p.ventajas === 1 ? 'impulso' : 'impulsos'}`];
+  return { tipo, n: p.maltas, chapas: p.chapas, texto: partes.filter(Boolean).join(' · ') };
 }
 // abre una caja: suma sus Maltas, la cuenta en la colección y devuelve cuántas dio
 export function recogerCaja(metas, tipo, azar = Math.random) {

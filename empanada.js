@@ -2,7 +2,7 @@
 // La postura es la animación Empanada_Surf (Cascadeur), cuyo ciclo sigue a la ola.
 
 export const COSTADO = 0.5;     // giro de Homer sobre la empanada (rad): de lado, pero sin esconder los brazos
-export const MONTAR = 0.5;      // segundos del salto para subirse
+export const MONTAR = 0.6;      // segundos del salto para subirse (lo que dura Empanada_Subir)
 export const LADEO = 0.6;       // inclinación máxima de Homer y la empanada al cambiar de carril (rad)
 export const GROSOR = 0.4;      // alto de la empanada: los pies van encima
 export const PLANTA = 0.04;     // la articulación de los dedos queda a esto de la suela

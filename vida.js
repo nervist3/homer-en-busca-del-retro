@@ -1,4 +1,4 @@
-// Lo que se mueve en los escenarios: aves, banderas, carros, lanchas, vallas con memes y el túnel
+// Lo que se mueve en los escenarios: aves, banderas, carros, lanchas y el túnel
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { B, pieza, pintar } from './piezas.js';
@@ -12,31 +12,9 @@ const quietud = matchMedia('(prefers-reduced-motion: reduce)');
 const LADOS = [-1, 1];
 const grupo = (...hijos) => { const g = new THREE.Group(); g.add(...hijos); return g; };
 
-const VALLAS = [
-  ['HOMER, ¿ESE PELO ES RETRO?', '#e0392f', '#fff'], ['67', '#0b6b3a', '#fff'], ['SÉ EL MAYOR RETROLAZO', '#1d4ed8', '#ffd21e'],
-  ['EMPANADAS DE CARAOTA', '#ffb703', '#3a1d00'], ['NO DISPAREN, SOY ESTÚPIDO', '#6d28d9', '#fff'], ['SE BUSCAN: PIKS Y GANDA', '#f4efe2', '#b11'],
-  ['BANA, SUELTA A GANDA', '#111', '#ffd21e'], ['URBE: CLASES NOCTURNAS', '#0b1a4a', '#3dfcff'],
-];
-
-export function poblar(grupos, poner, letrero) {
+export function poblar(grupos, poner) {
   const animados = []; // funciones (segundos transcurridos)
   const [puente, paseo, casco, urbe] = grupos; // urbe: la de noche
-
-  // vallas publicitarias a los lados, dos por lugar
-  const valla = ([texto, fondo, color], lado, sube) => {
-    const cartel = letrero(texto, 3.4, texto.length < 4 ? 2.2 : 1.1, { fondo, color, tam: texto.length < 4 ? 0.85 : 0.5 });
-    cartel.position.y = 4.4 + sube;
-    const g = grupo(cartel, pieza(`patasValla${sube}`, () => [
-      B(0xf4f4f0, 3.6, 0.12, 0.1, 0, 3.75 + sube, -0.06), ...LADOS.map(s => B(0x4a505a, 0.14, 3.8 + sube, 0.14, s * 1.4, 1.9 + sube / 2, -0.08)),
-    ]));
-    g.rotation.y = -lado * 0.32; // un poco girada hacia quien corre
-    return g;
-  };
-  grupos.forEach((g, i) => {
-    const sube = g === paseo || g === casco ? 2.1 : 0; // en la calle de casas, por encima de los techos
-    poner(g, valla(VALLAS[i * 2], -1, sube), -6.4, -18);
-    poner(g, valla(VALLAS[i * 2 + 1], 1, sube), 6.4, -76);
-  });
 
   // pelícanos sobre el lago: baten las alas desde el hombro con punta retrasada, alternan planeo y siguen una ruta curva inclinándose al girar
   const pelicanoAlas = (raiz, uniforme) => {

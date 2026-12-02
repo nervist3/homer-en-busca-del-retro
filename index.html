@@ -29,8 +29,25 @@
   #maltas::before { content: ''; display: inline-block; width: 9px; height: 19px; margin-right: 5px; vertical-align: -4px; background: var(--botella) center / contain no-repeat; }
   /* avisos de la carrera, uno debajo de otro bajo los botones de arriba: así nunca se pisan */
   #avisos { top: calc(env(safe-area-inset-top) + 98px); left: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-  /* poderes activos: en fila */
-  #poder { display: flex; flex-wrap: wrap; font-weight: 800; }
+  /* poderes activos: en columna, a la izquierda y a media altura, para verlos sin levantar la vista */
+  #poder { position: fixed; left: 12px; top: 44%; display: flex; flex-direction: column; align-items: flex-start; font-weight: 800; }
+  /* el poder recién agarrado: destello y nombre bajo el modelo que gira (juego.js lo pone en la misma altura) */
+  #conseguido { --color: #ffd21e; left: 50%; top: 26.5%; translate: -50% -50%; width: 190px; height: 190px; display: flex; align-items: flex-end; justify-content: center; font: 900 17px/1.1 var(--letra); text-transform: uppercase; text-align: center; color: #fff; -webkit-text-stroke: 4px #000; paint-order: stroke fill; }
+  #conseguido::before { content: ''; position: absolute; inset: -20px; z-index: -1; border-radius: 50%; background: radial-gradient(circle, #fff 0 8%, var(--color) 18%, transparent 62%), repeating-conic-gradient(var(--color) 0 8deg, transparent 8deg 24deg); -webkit-mask: radial-gradient(circle, #000 25%, #0000 68%); mask: radial-gradient(circle, #000 25%, #0000 68%); opacity: .75; animation: girar .9s linear; }
+  #conseguido[hidden] { display: none; }
+  /* la palabra del día: letras que van encajando; las que faltan, una casilla blanca baja */
+  #palabra { top: calc(env(safe-area-inset-top) + 100px); left: 50%; translate: -50% 0; display: flex; gap: 5px; max-width: 94vw; }
+  #palabra[hidden] { display: none; }
+  #palabra i { position: relative; overflow: hidden; width: clamp(24px, 8.4vw, 36px); aspect-ratio: .8; display: grid; place-items: end center; font: 900 clamp(18px, 6vw, 26px)/1 var(--letra); font-style: normal; color: transparent; background: #fff3; border-bottom: 5px solid #fff; border-radius: 3px 3px 0 0; text-shadow: none; }
+  #palabra i.llena { color: #ffcf2e; background: #5a0f0f; border-bottom-color: #ffcf2e; -webkit-text-stroke: 2px #000; paint-order: stroke fill; box-shadow: 0 0 10px #ffcf2e88; }
+  #palabra i.nueva { animation: encaja .45s cubic-bezier(.2, 1.9, .4, 1); }
+  @keyframes encaja { from { scale: 1.6; translate: 0 -18px; } }
+  #palabra.completa i { animation: ola .7s ease-in-out calc(var(--i) * 90ms) 2; }
+  #palabra.completa i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, #fffc 50%, transparent 65%); translate: -130% 0; animation: reflejo .9s ease-out calc(.5s + var(--i) * 90ms) 2; }
+  @keyframes ola { 50% { translate: 0 -16px; } }
+  @keyframes reflejo { to { translate: 130% 0; } }
+  .letraVuela { position: fixed; left: 0; top: 0; z-index: 8; width: 60px; height: 60px; display: grid; place-items: center; pointer-events: none; font: 900 46px/1 var(--letra); color: #ffcf2e; -webkit-text-stroke: 5px #000; paint-order: stroke fill; text-shadow: 0 0 14px #ffcf2e; }
+  @media (prefers-reduced-motion: reduce) { #palabra i, #palabra i::after { animation: none !important; } }
   #poder:not(:has(.ficha:not([hidden]))) { display: none; }
   .ficha { display: inline-flex; gap: 6px; align-items: center; margin: 0 6px 6px 0; padding: 3px 9px 3px 3px; background: var(--tinta); border: 2px solid var(--color); border-radius: 6px; box-shadow: 3px 3px 0 #000; }
   .ficha[hidden] { display: none; }
@@ -38,7 +55,7 @@
   .ficha b { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--color); color: #111; text-shadow: none; font-size: 14px; }
   /* el nombre queda solo para lectores de pantalla */
   .ficha span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .ficha i { width: 46px; height: 7px; border-radius: 2px; background: var(--color); transform-origin: left; }
+  .ficha i { width: 62px; height: 9px; border-radius: 2px; background: var(--color); transform-origin: left; }
   /* las 5 caritas Verity de la persecución final: apagadas hasta recogerlas */
   #caritas { align-self: flex-end; display: flex; align-items: center; gap: 3px; padding: 4px 8px; background: var(--tinta); border: 3px solid var(--amarillo); box-shadow: var(--sombra); transform: var(--inclina); }
   #caritas::before { content: 'VERITY'; margin-right: 4px; font: 900 11px var(--letra); color: var(--amarillo); }
@@ -144,6 +161,7 @@
   #apertura .premio { position: relative; min-height: 1.2em; font-size: clamp(38px, 13vw, 64px); color: var(--amarillo); -webkit-text-stroke: 8px #000; paint-order: stroke fill; }
   #apertura[data-estado="abierta"] .premio { animation: estalla .55s cubic-bezier(.2, 1.9, .4, 1) both; }
   @keyframes estalla { from { scale: .2; opacity: 0; } }
+  #apertura .premio.largo { font-size: clamp(22px, 7.4vw, 34px); max-width: 94vw; line-height: 1.15; -webkit-text-stroke-width: 5px; }
   #apertura .pista { position: relative; padding: 10px 18px; font-size: 14px; color: #111; text-shadow: none; background: var(--amarillo); border: 3px solid #000; box-shadow: var(--sombra); transform: var(--inclina); animation: llama .7s ease-in-out infinite alternate; }
   #apertura .chispas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #apertura .fogonazo { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
@@ -275,7 +293,7 @@
     #marcador #puntos.largo { font-size: 17px; }
     #premio, #premio.combo { font-size: 15px; }
     #anuncio.record, #anuncio.infinito { font-size: 32px; }
-    .ficha i { width: 20px; } /* caben cuatro poderes por fila */
+    .ficha i { width: 44px; }
     #infinito { font-size: 10px; letter-spacing: 0; }
     .carta button, .carta button.segundo { padding: 10px 10px; font-size: 13px; letter-spacing: 0; }
   }
@@ -321,6 +339,8 @@
   /* celular acostado, en carrera: avisos a la izquierda de los botones, letreros al centro y abajo entre la ventaja y la tabla */
   @media (max-height: 500px) and (orientation: landscape) {
     #avisos { top: calc(env(safe-area-inset-top) + 54px); right: 130px; }
+    #poder { top: 36%; }
+    #conseguido { top: 28%; scale: .75; }
     #anuncio, #anuncio.record, #anuncio.infinito { top: 50%; font-size: 28px; }
     #premio, #premio.combo { top: 60%; font-size: 15px; }
     #infinito, body:has(#infinito) #infinito { bottom: calc(env(safe-area-inset-bottom) + 8px); left: 190px; right: 190px; font-size: 10px; }
@@ -370,6 +390,8 @@
 <div id="verde" hidden></div>
 <div class="capa" id="cuenta" aria-live="assertive" hidden></div>
 <div class="capa" id="premio" aria-live="polite"></div>
+<div class="capa" id="conseguido" aria-live="polite" hidden></div>
+<div class="capa" id="palabra" role="status" hidden></div>
 <div class="capa" id="marca" hidden></div>
 <div id="corte"></div>
 <div id="pantalla">

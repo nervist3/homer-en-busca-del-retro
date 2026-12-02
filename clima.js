@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { sonidos } from './sonido.js';
 import { anochecer, charco } from './piezas.js';
-import { luzNoche } from './graficos.js';
+import { luzNoche, luzFarol } from './graficos.js';
 
 const GOTAS = 320;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)'); // sin destellos si se pide menos movimiento
@@ -41,6 +41,7 @@ export function crearClima(escena, cielo, sol) {
     if (clima.neon) cielo.color.lerp(morado, clima.neon * 0.3);
     // el cielo oscurece más que las cosas; el de URBE de noche ya viene oscuro (escenarios.js) y no se apaga otra vez
     const cieloFijo = escena.userData.cieloDeNoche ?? 0; // de 0 a 1: entre dos lugares va por la mitad
+    luzFarol.value = Math.min(1, Math.max(cieloFijo, 0.22 + clima.noche * 0.78 + clima.lluvia * 0.42));
     escena.backgroundIntensity = THREE.MathUtils.lerp((1 - oscuro) ** 2, 1, cieloFijo) + luz * 0.5;
     // la niebla parte siempre del color del lugar
     if (escena.fog) {

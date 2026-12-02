@@ -86,6 +86,8 @@ export function sombraGuia(ancho, largo) {
 // de noche los personajes se ven: un poco de su propio color y una orilla azulada, como de luna (de 0 a 1; lo pone clima.js).
 // Va en su sombreador: sin luces, mallas ni dibujos de más, y de día no cambia nada
 export const luzNoche = { value: 0 };
+// intensidad de los faroles en todos los escenarios (suave de día, fuerte de noche y con lluvia; lo actualiza clima.js)
+export const luzFarol = { value: 0.25 };
 function brillarDeNoche(material) {
   material.onBeforeCompile = s => {
     s.uniforms.luzNoche = luzNoche;

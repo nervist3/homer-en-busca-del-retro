@@ -368,3 +368,12 @@ console.log('carro bajo: todo bien');
   assert.deepEqual(trotePerro(3, 1, true), { x: 0, z: 1 });
   assert.equal(brincoPerro(0.2, 0, true, true), 0);
 }
+
+// la Monster frena el mundo, nunca por debajo de lo probado
+const { velocidadMundo, MUNDO_LENTO, MINIMA_LENTA } = await import('./logica.js');
+assert.equal(velocidadMundo(30, 0), 30);
+assert.equal(velocidadMundo(32, 1), 32 * MUNDO_LENTO);
+assert.equal(velocidadMundo(16, 1), MINIMA_LENTA);
+assert.equal(velocidadMundo(12, 1), 12, 'nunca la acelera');
+assert.ok(velocidadMundo(32, 0.5) > velocidadMundo(32, 1), 'entra poco a poco');
+console.log('mundo lento: todo bien');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { PRECIO_MALTA, CAJAS, sorteoCaja, recogerCaja, abrirPendiente, comprarMalta, conjunto, multiplicador, leerMetas, avanzar, recogerLetra, palabraDe, abrirCaja, costoRevivir, MAXIMO, cobrarDiario, lograr, LOGROS, DIARIO, DISENOS, EVENTOS, semanaDe, eventoDe, elegirDiseno, avanzarEvento, cobrarEvento, anotarPartida, anotarInfinito, EMPANADAS, elegirEmpanada, anotarRecord, TOPE_RECORDS, ESTELAS, elegirEstela } from './metas.js';
+import { PRECIO_MALTA, CAJAS, sorteoCaja, recogerCaja, abrirPendiente, premioPalabra, comprarMalta, conjunto, multiplicador, leerMetas, avanzar, recogerLetra, palabraDe, abrirCaja, costoRevivir, MAXIMO, cobrarDiario, lograr, LOGROS, DIARIO, DISENOS, EVENTOS, semanaDe, eventoDe, elegirDiseno, avanzarEvento, cobrarEvento, anotarPartida, anotarInfinito, EMPANADAS, elegirEmpanada, anotarRecord, TOPE_RECORDS, ESTELAS, elegirEstela } from './metas.js';
 
 const hoy = '2026-11-29';
 const m = leerMetas(null, hoy);
@@ -227,5 +227,18 @@ assert.deepEqual(abrirPendiente(pa, () => 0), { tipo: 'malta', n: 1 });
 assert.equal(abrirPendiente(pa), null);
 assert.equal(pa.maltas, 4);
 assert.deepEqual(leerMetas('{"porAbrir":"mal"}', hoy).porAbrir, []);
+
+// la caja de la palabra: más larga, mejor premio; se guarda para abrirla al terminar
+for (const [a, b] of [[4, 5], [5, 7], [7, 9]]) {
+  const x = premioPalabra(a, () => 0), y = premioPalabra(b, () => 0);
+  assert.ok(y.chapas > x.chapas && y.maltas >= x.maltas && (y.tablas ?? 0) >= (x.tablas ?? 0), `${a} vs ${b}`);
+}
+assert.deepEqual(premioPalabra(4, () => 0), { chapas: 800, maltas: 2, tablas: 1 });
+assert.deepEqual(premioPalabra(9, () => 0.9), { chapas: 1800, maltas: 7, ventajas: 3 });
+const pal = leerMetas(JSON.stringify({ porAbrir: ['palabra9', 'palabra', 'palabra123', 'malta'], maltas: 1, tablas: 0, ventajas: 0 }), hoy);
+assert.deepEqual(pal.porAbrir, ['palabra9', 'malta']);
+const salio = abrirPendiente(pal, () => 0);
+assert.deepEqual([salio.tipo, salio.chapas, pal.maltas, pal.tablas, pal.ventajas], ['palabra9', 1800, 8, 3, 0]);
+assert.match(salio.texto, /1\.?800 chapas · 7 Maltas · 3 tablas/);
 
 console.log('metas: todo bien');

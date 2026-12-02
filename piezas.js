@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { modelo } from './modelos3d.js';
 import { ejesDe } from './ruedas.js';
+import { TRAZOS } from './letras.js';
 import { TECHO_CAVA, CARRO, RAMPA } from './tramos.js';
 import { LARGO_SUELTO, FRENTE_SUELTO, ALTO_SUELTO, ALTO_CARRO, MOTO } from './marcha.js';
 
@@ -307,7 +308,21 @@ const tapaDe = ([, tapa, esquina]) => () => [
 ];
 const DORADO = [0xf2b60f, 0xffcf2e, 0x7a2f12, 0x3b74c9, 0xe0a81c, 0xf7d054, 0xfff2b0];
 const HIELO = [0x8fe8ff, 0xc4f6ff, 0x2447c8, 0xf4fdff, 0xbfefff, 0xffffff, 0xe6fdff];
+// ---------- las letras del reto, con volumen: trazos dorados con borde rojo (letras.js) ----------
+const barra = (color, a, b, ancho, fondo) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], largo = Math.hypot(dx, dy);
+  return [B(color, largo + ancho, ancho, fondo, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, [0, 0, Math.atan2(dy, dx)]), E(color, ancho * 0.62, a[0], a[1], 0), E(color, ancho * 0.62, b[0], b[1], 0)];
+};
+export function letraModelo(ch) {
+  const trazos = TRAZOS[ch];
+  const puntos = ([x, y]) => [(x - 0.5) * 0.56, (y - 0.5) * 0.9];
+  const partes = (color, ancho, fondo) => trazos.flatMap(t => t.slice(1).flatMap((p, i) => barra(color, puntos(t[i]), puntos(p), ancho, fondo)));
+  return pieza(`letra ${ch}`, () => [...partes(0x8f1d14, 0.25, 0.2), ...partes(0xffcf2e, 0.14, 0.3)], materialChapa);
+}
+
+const ROSA = [0xff4fa3, 0xff8ccb, 0x5a1f7a, 0xfff0f8, 0xffd6ec, 0xffffff, 0xffe3f3];
 const COFRES = {
+  palabra: [cofreDe(ROSA), tapaDe(ROSA), 0xff3fb4],
   malta: [cajon, botellas, 0x6f9bff],
   dorada: [cofreDe(DORADO), tapaDe(DORADO), 0xffc21e],
   diamante: [cofreDe(HIELO), tapaDe(HIELO), 0x5ff2ff],
@@ -315,9 +330,9 @@ const COFRES = {
 const brillos = {};
 export function cofre(tipo) {
   malteria ??= prepararMalta();
-  const [partes, deArriba, color] = COFRES[tipo];
-  const tapa = pieza(`tapa ${tipo}`, deArriba), gira = grupo(pieza(`cofre ${tipo}`, partes), tapa);
-  const halo = en(new THREE.Mesh(malteria.plano, brillos[tipo] ??= Object.assign(malteria.luz.clone(), { color: new THREE.Color(color) })), 0, 0, -0.6);
+  const [partes, deArriba, color] = COFRES[tipo.replace(/\d+$/, '')];
+  const tapa = pieza(`tapa ${tipo.replace(/\d+$/, '')}`, deArriba), gira = grupo(pieza(`cofre ${tipo.replace(/\d+$/, '')}`, partes), tapa);
+  const halo = en(new THREE.Mesh(malteria.plano, brillos[tipo.replace(/\d+$/, '')] ??= Object.assign(malteria.luz.clone(), { color: new THREE.Color(color) })), 0, 0, -0.6);
   const g = grupo(gira, halo);
   Object.assign(g.userData, { gira, halo, tapa });
   return g;

@@ -1,6 +1,6 @@
 // Modo Infinito: después de atrapar a Bana la carrera sigue sin fin buscando el Token Pirata. Sin gráficos
 // (se prueba con: node infinito.test.js; que siempre se pueda pasar lo demuestra simular.test.js)
-import { NIVELES, METROS_POR_NIVEL, TOPE, TOPE_TURBO, climaEn } from './logica.js';
+import { NIVELES, METROS_POR_NIVEL, TOPE, TOPE_TURBO, climaEn, velocidadDe } from './logica.js';
 
 export const FESTEJO = 6; // segundos de celebración (Bana se rinde, Homer festeja con los perros) antes del infinito
 
@@ -12,6 +12,11 @@ export const VEL_MAX = TOPE_TURBO;
 export const SUBE_CADA = 500;
 export const velocidadInfinito = (extra, huidas = 0, turbo = 1) =>
   Math.min(VEL_MAX, (TOPE + Math.max(0, extra) / SUBE_CADA + huidas) * turbo);
+
+// El que se abre desde el menú arranca a velocidad normal y acelera como la historia; pasada su última subida
+// sigue creciendo igual que el otro
+export const velocidadSolo = (metros, huidas = 0, turbo = 1) =>
+  Math.min(VEL_MAX, (velocidadDe(Math.max(0, metros)) + huidas + Math.max(0, metros - NIVELES.length * METROS_POR_NIVEL) / SUBE_CADA) * turbo);
 
 // Los escenarios se encadenan sin fin: cada VUELTA metros vuelve a empezar por el Puente
 export const VUELTA = NIVELES.length * METROS_POR_NIVEL;

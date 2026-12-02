@@ -3,7 +3,10 @@ export const METROS_POR_NIVEL = 2200; // sube esto para escenarios más largos
 export const PUNTOS_POR_SEGUNDO = 1000;
 // el recorrido, en orden; después del último viene la persecución final (sigue en URBE de noche)
 export const NIVELES = ['Puente sobre el Lago', 'Paseo de La Chinita', 'Casco Central', 'URBE de noche'];
-export const CAMARA_LENTA = 0.55; // a qué ritmo va todo con la Monster
+// con la Monster el mundo pasa más lento (Homer y Bana siguen a su ritmo); nunca por debajo de la velocidad de arranque,
+// que es hasta donde simular.test.js demuestra que siempre se puede pasar
+export const MUNDO_LENTO = 0.75, MINIMA_LENTA = 14;
+export const velocidadMundo = (velocidad, lento) => (lento > 0 ? Math.max(Math.min(velocidad, MINIMA_LENTA), velocidad * (1 - (1 - MUNDO_LENTO) * Math.min(1, lento))) : velocidad);
 export const DURACION = { monster: 8, empanada: 8, verity: 20, iman: 10, doble: 10, zapatos: 10 };
 export const FICHAS_JEFE = 5; // caritas que hay que recoger para atrapar a Bana al final
 export const DURA_TABLA = 20;
